@@ -39,7 +39,7 @@ export default function DriverReport() {
     try {
       const [k, kr] = await Promise.all([
         kendaraanService.getAll(),
-        kerusakanService.getByDriver(user.id),
+        kerusakanService.getByDriver(),
       ]);
       setKendaraan(k.data.find((vehicle) => Number(vehicle.driver_id) === Number(user.id)) || null);
       setKerusakans(kr.data);
@@ -68,7 +68,6 @@ export default function DriverReport() {
       await kerusakanService.create({
         ...form,
         kendaraan_id: kendaraan.id,
-        driver_id: user.id,
       });
       toast.success('Laporan berhasil dikirim!');
       setFormOpen(false);
@@ -81,7 +80,7 @@ export default function DriverReport() {
   const handleCancel = async (id) => {
     if (!window.confirm('Batalkan pengajuan ini?')) return;
     try {
-      await kerusakanService.cancel(id, user.id);
+      await kerusakanService.cancel(id);
       toast.success('Pengajuan dibatalkan');
       fetchData();
     } catch (err) { toast.error(err.message || 'Gagal membatalkan laporan'); }

@@ -6,12 +6,20 @@ const apiClient = axios.create({
   timeout: 10000,
 });
 
+const AUTH_STORE_KEY = 'sagara_auth';
+
+apiClient.interceptors.request.use((request) => {
+  const session = authService.getSession();
+  if (session?.accessToken) {
+    request.headers.Authorization = `Bearer ${session.accessToken}`;
+  }
+  return request;
+});
+
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => Promise.reject(new Error(error.response?.data?.message || error.message))
 );
-
-const AUTH_STORE_KEY = 'sagara_auth';
 
 export const authService = {
   login: async (role, username, key) => {
@@ -56,12 +64,10 @@ export const userService = {
 
 export const kerusakanService = {
   getAll: (params = {}) => apiClient.get('/kerusakan', { params }),
-  getByDriver: (driverId) => apiClient.get('/kerusakan', { params: { driver_id: driverId } }),
+  getByDriver: () => apiClient.get('/kerusakan'),
   create: (payload) => apiClient.post('/kerusakan', payload),
   approve: (id, mekanikId) => apiClient.patch(`/kerusakan/${id}/approve`, { mekanik_id: mekanikId }),
-  cancel: (id, driverId) => apiClient.patch(`/kerusakan/${id}/cancel`, null, {
-    params: { driver_id: driverId },
-  }),
+  cancel: (id) => apiClient.patch(`/kerusakan/${id}/cancel`),
   complete: (id, mekanikId) => apiClient.patch(`/kerusakan/${id}/complete`, null, {
     params: { mekanik_id: mekanikId },
   }),

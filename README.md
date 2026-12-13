@@ -31,6 +31,12 @@ Sistem manajemen kendaraan harian berbasis web untuk pengelolaan operasional ken
 | Layer | Teknologi |
 |-------|-----------|
 | **Framework** | React 19 + Vite |
+| **Backend API** | Node.js + Express |
+| **Database target** | PostgreSQL (Neon) + Prisma |
+| **Authentication** | JWT + role authorization |
+| **Validation** | Zod DTO |
+| **API documentation** | Swagger UI + OpenAPI 3 |
+| **Backend testing** | Vitest + Supertest |
 | **Routing** | React Router DOM v7 |
 | **UI Library** | Material UI (MUI) v9 |
 | **HTTP Client** | Axios (Dummy API) + Mock data |
@@ -83,7 +89,7 @@ src/
 ## 🚀 Setup & Menjalankan Proyek
 
 ### Prerequisites
-- Node.js >= 18
+- Node.js >= 20.19 or >= 22.12
 - npm >= 9
 
 ### Instalasi
@@ -96,25 +102,42 @@ cd sagara-fe
 # Install dependencies
 npm install
 
+# Salin template konfigurasi; jangan commit file .env
+Copy-Item .env.example .env
+
+# Isi DATABASE_URL dari Neon dan buat JWT_SECRET acak minimal 32 karakter.
+# Contoh untuk membuat secret: node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+
+# Siapkan Prisma Client dan terapkan migration ke Neon
+npm run db:generate
+npm run db:migrate
+npm run db:seed
+
 # Jalankan development server
 npm run dev
 
-# Di terminal terpisah, jalankan API dummy
+# Di terminal terpisah, jalankan API
 npm run api
+
+# Jalankan test backend
+npm test
 ```
 
 Aplikasi akan berjalan di: **http://localhost:5173**
-Dummy API autentikasi berjalan di **http://localhost:3001/api/auth/login**, dashboard di **http://localhost:3001/api/dashboard**, akun di **http://localhost:3001/api/users**, kendaraan di **http://localhost:3001/api/kendaraans**, laporan kerusakan di **http://localhost:3001/api/kerusakan**, bill perbaikan di **http://localhost:3001/api/bills**, struk bensin di **http://localhost:3001/api/bensin**, dan towing di **http://localhost:3001/api/towing**. Data disimpan di `db.json`.
+API autentikasi berjalan di **http://localhost:3001/api/auth/login**, dashboard di **http://localhost:3001/api/dashboard**, akun di **http://localhost:3001/api/users**, kendaraan di **http://localhost:3001/api/kendaraans**, laporan kerusakan di **http://localhost:3001/api/kerusakan**, bill perbaikan di **http://localhost:3001/api/bills**, struk bensin di **http://localhost:3001/api/bensin**, dan towing di **http://localhost:3001/api/towing**. Endpoint operasional memakai PostgreSQL melalui Prisma.
+Endpoint saran awal AI menerima `POST /api/ai/repair-advice` dengan body `{ "description": "..." }`. Endpoint ini memerlukan JWT dan `GROQ_API_KEY`; hasilnya hanya saran awal, bukan diagnosis atau keputusan perbaikan.
 
-Router HTTP ada di `api-server.js`; handler endpoint dipisah ke `api/vehicles.js`, `api/fuel.js`, dan `api/towing.js`. Helper database dan HTTP ada di `api/database.js` serta `api/http.js`.
-Endpoint struk bensin: `GET /api/bensin?driver_id=<id>`, `POST /api/bensin`, dan `PATCH /api/bensin/<id>/cancel?driver_id=<id>`. Foto struk menerima JPEG, PNG, atau WebP hingga 1 MB.
-Endpoint towing: `GET /api/towing?driver_id=<id>`, `POST /api/towing`, dan `PATCH /api/towing/<id>/cancel?driver_id=<id>`. Lokasi harus 10–300 karakter dan catatan maksimal 250 karakter.
-Workflow perbaikan: `GET /api/kerusakan` (opsional `driver_id`, `mekanik_id`, `status`), `POST /api/kerusakan`, `PATCH /api/kerusakan/<id>/approve`, dan `PATCH /api/kerusakan/<id>/complete?mekanik_id=<id>`. Laporan Pending dapat dibatalkan dengan `PATCH /api/kerusakan/<id>/cancel?driver_id=<id>`. Bill menggunakan `GET /api/bills` dan `POST /api/bills`.
+Swagger UI tersedia di **http://localhost:3001/api-docs** dan spesifikasi OpenAPI JSON di **http://localhost:3001/api-docs.json**. Health check tersedia di **http://localhost:3001/health**.
+Express server dan middleware ada di `api-server.js`; konfigurasi port/CORS ada di `api/config.js`; Prisma schema dan migration awal ada di `prisma/`. Handler endpoint dipisah di folder `api/`.
+Prisma schema, migration awal PostgreSQL, dan script impor data demo sudah disiapkan. Jalankan `npm run db:seed` untuk menyalin data contoh dari `db.json` ke PostgreSQL. Endpoint manajemen akun menyimpan key sebagai hash dan hanya menampilkan key baru satu kali. Kendaraan, laporan kerusakan, bill, dashboard admin, bensin, dan towing memakai Prisma.
+Endpoint struk bensin: `GET /api/bensin`, `POST /api/bensin`, dan `PATCH /api/bensin/<id>/cancel`. Foto struk menerima JPEG, PNG, atau WebP hingga 1 MB. Identitas Driver diambil dari JWT.
+Endpoint towing: `GET /api/towing`, `POST /api/towing`, dan `PATCH /api/towing/<id>/cancel`. Lokasi harus 10–300 karakter dan catatan maksimal 250 karakter. Identitas Driver diambil dari JWT.
+Workflow perbaikan: `GET /api/kerusakan` (opsional `driver_id`, `mekanik_id`, `status`), `POST /api/kerusakan`, `PATCH /api/kerusakan/<id>/approve`, dan `PATCH /api/kerusakan/<id>/complete?mekanik_id=<id>`. Laporan Pending dapat dibatalkan dengan `PATCH /api/kerusakan/<id>/cancel`. Untuk Driver, server mengambil identitas dari JWT saat membaca, membuat, dan membatalkan laporan; klien tidak perlu mengirim `driver_id`. Bill menggunakan `GET /api/bills` dan `POST /api/bills`.
 Manajemen akun menggunakan `GET /api/users` (opsional `search` dan `role`), `POST /api/users`, `PUT /api/users/<id>`, dan `DELETE /api/users/<id>`. Username harus unik (3–32 karakter), role harus Admin/Driver/Mekanik, dan key harus unik dengan 8 karakter alfanumerik. User yang masih terhubung dengan data operasional tidak dapat dihapus atau berpindah role.
-Login menggunakan `POST /api/auth/login` dengan body `{ "role": "Driver", "username": "budi_driver", "key": "DRV98765" }`. Endpoint mengembalikan profil sesi tanpa key akses. Autentikasi ini hanya untuk demo lokal dan belum menggantikan sistem autentikasi produksi.
-Dashboard admin menggunakan `GET /api/dashboard` yang mengembalikan ringkasan statistik, tren pengajuan enam bulan terakhir, dan lima aktivitas operasional terbaru dari data di `db.json`.
+Login menggunakan `POST /api/auth/login` dengan body `{ "role": "Driver", "username": "budi_driver", "key": "DRV98765" }`. Login berhasil mengembalikan access token JWT; kirim token tersebut sebagai `Authorization: Bearer <token>` untuk endpoint API. JWT_SECRET harus diisi di `.env`.
+Dashboard admin menggunakan `GET /api/dashboard` yang mengembalikan ringkasan statistik, tren pengajuan enam bulan terakhir, dan lima aktivitas operasional terbaru dari PostgreSQL melalui Prisma.
 
-Untuk konfigurasi lain, salin `.env.example` ke `.env` lalu ubah `VITE_API_BASE_URL` atau `VITE_API_TARGET` sesuai kebutuhan.
+Isi `.env` dengan `DATABASE_URL` dari Neon, `JWT_SECRET` acak minimal 32 karakter, `GROQ_API_KEY`, `CORS_ORIGINS`, dan pengaturan frontend bila perlu. File `.env` berisi konfigurasi lokal dan tidak boleh di-commit; `.env.example` hanya berisi nama variabel dan petunjuk.
 
 ### Build Production
 
@@ -170,12 +193,12 @@ npm run preview
 
 | Anggota | Branch | Tanggung Jawab |
 |---------|--------|----------------|
-| Reza | `feature/reza` | Landing Page + Login Page + Auth System |
+| Reza | `feature/reza` | Landing Page + Login Page + Auth System; API bensin dan towing dengan Prisma |
 | Nadya | `feature/nadya` | Admin Dashboard + Chart + Recent Activities |
 | Bintang | `feature/bintang` | Admin Kendaraan + Admin Generate Key |
 | Delvin | `feature/delvin` | Admin Pengajuan Perbaikan + Admin Laporan Biaya |
 | Duhan | `feature/duhan` | Driver Dashboard + Driver Laporan Kerusakan |
-| Farras | `feature/farras` | Driver Struk Bensin + Driver Towing + Mekanik Dashboard + Mekanik Detail Kerusakan |
+| Farras | `feature/farras` | UI Driver Struk Bensin + Driver Towing + Mekanik Dashboard + Mekanik Detail Kerusakan |
 
 ---
 
