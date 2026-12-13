@@ -1,6 +1,31 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
+
+vi.mock('./api/prisma.js', () => ({
+  prisma: {
+    user: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+      count: vi.fn(),
+    },
+    vehicle: {
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+    },
+  },
+}));
+
+import { prisma } from './api/prisma.js';
 import { app } from './api-server.js';
 import { handleAuthRequest } from './api/auth.js';
 import { createAccessToken } from './api/auth-token.js';
@@ -12,6 +37,32 @@ function bearerToken(role, userId = 1) {
 
 beforeAll(() => {
   process.env.JWT_SECRET = 'test-secret-that-is-long-enough-for-jwt-signing';
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  prisma.user.findFirst.mockResolvedValue(null);
+  prisma.user.findMany.mockResolvedValue([]);
+  prisma.user.findUnique.mockResolvedValue(null);
+  prisma.user.count.mockResolvedValue(0);
+  prisma.user.create.mockImplementation(async ({ data }) => ({
+    id: 21,
+    ...data,
+    gambar: null,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  }));
+  prisma.vehicle.findMany.mockResolvedValue([]);
+  prisma.vehicle.findFirst.mockResolvedValue(null);
+  prisma.vehicle.findUnique.mockResolvedValue(null);
+  prisma.vehicle.create.mockImplementation(async ({ data }) => ({
+    id: 15,
+    ...data,
+    platNomor: data.platNomor,
+    status: 'Normal',
+    gambar: null,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    driver: null,
+  }));
 });
 
 describe('API foundation', () => {
@@ -29,23 +80,22 @@ describe('API foundation', () => {
       },
     };
 
+    const passwordHash = await bcrypt.hash('DRV12345', 4);
+    prisma.user.findFirst.mockResolvedValueOnce({
+      id: 21,
+      role: 'Driver',
+      username: 'driver_test',
+      passwordHash,
+      gambar: null,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    });
+
     await handleAuthRequest(
       {
         method: 'POST',
         body: { role: 'Driver', username: 'driver_test', key: 'DRV12345' },
       },
       response,
-      null,
-      {
-        users: [{
-          id: 21,
-          role: 'Driver',
-          username: 'driver_test',
-          key: 'DRV12345',
-          gambar: null,
-          created_at: '2026-01-01T00:00:00.000Z',
-        }],
-      },
     );
 
     expect(response.statusCode).toBe(200);
@@ -126,6 +176,83 @@ describe('API foundation', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.every((vehicle) => vehicle.driver_id === 1)).toBe(true);
+    expect(prisma.vehicle.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ driverId: 1 }),
+    }));
+  });
+
+  it('creates users with hashed access keys and does not return the key', async () => {
+    const response = await request(app)
+      .post('/api/users')
+      .set('Authorization', bearerToken('Admin'))
+      .send({ username: 'new_driver', role: 'Driver', key: 'DRV12345' });
+    const createData = prisma.user.create.mock.calls[0][0].data;
+
+    expect(response.status).toBe(201);
+    expect(response.body.key).toBeUndefined();
+    expect(response.body.passwordHash).toBeUndefined();
+    expect(await bcrypt.compare('DRV12345', createData.passwordHash)).toBe(true);
+  });
+
+  it('rejects duplicate access keys', async () => {
+    prisma.user.findMany.mockResolvedValueOnce([{
+      passwordHash: await bcrypt.hash('DRV12345', 4),
+    }]);
+
+    const response = await request(app)
+      .post('/api/users')
+      .set('Authorization', bearerToken('Admin'))
+      .send({ username: 'new_driver', role: 'Driver', key: 'DRV12345' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toMatch(/Key sudah digunakan/);
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it('does not expose access-key hashes in the user list', async () => {
+    prisma.user.findMany.mockResolvedValueOnce([{
+      id: 21,
+      username: 'driver_test',
+      role: 'Driver',
+      passwordHash: 'stored-hash',
+      gambar: null,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    }]);
+
+    const response = await request(app)
+      .get('/api/users')
+      .set('Authorization', bearerToken('Admin'));
+
+    expect(response.status).toBe(200);
+    expect(response.body[0].key).toBeUndefined();
+    expect(response.body[0].passwordHash).toBeUndefined();
+    expect(response.body[0].created_at).toBe('2026-01-01T00:00:00.000Z');
+  });
+
+  it('creates vehicles through Prisma and returns the legacy API shape', async () => {
+    prisma.user.findFirst.mockResolvedValueOnce({ id: 2 });
+    const response = await request(app)
+      .post('/api/kendaraans')
+      .set('Authorization', bearerToken('Admin'))
+      .send({ merek: 'Toyota Avanza', plat_nomor: 'B 1234 XYZ', driver_id: 2 });
+
+    expect(response.status).toBe(201);
+    expect(response.body.plat_nomor).toBe('B 1234 XYZ');
+    expect(response.body.driver_id).toBe(2);
+    expect(prisma.vehicle.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: { merek: 'Toyota Avanza', platNomor: 'B 1234 XYZ', driverId: 2 },
+    }));
+  });
+
+  it('rejects an invalid vehicle driver id before querying the database', async () => {
+    const response = await request(app)
+      .post('/api/kendaraans')
+      .set('Authorization', bearerToken('Admin'))
+      .send({ merek: 'Toyota Avanza', plat_nomor: 'B 1234 XYZ', driver_id: 'bukan-id' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toMatch(/Driver tidak ditemukan/);
+    expect(prisma.user.findFirst).not.toHaveBeenCalled();
   });
 
   it('validates towing input and returns a client error', async () => {

@@ -18,13 +18,13 @@ import { handleAuthRequest, authRoute } from './api/auth.js';
 import { handleDashboardRequest, dashboardRoute } from './api/dashboard.js';
 
 const routes = [
-  { pattern: vehicleRoute, handle: handleVehicleRequest },
+  { pattern: vehicleRoute, handle: handleVehicleRequest, requiresDatabase: false },
   { pattern: fuelRoute, handle: handleFuelRequest },
   { pattern: towingRoute, handle: handleTowingRequest },
   { pattern: repairRoute, handle: handleRepairRequest },
   { pattern: billRoute, handle: handleBillRequest },
-  { pattern: userRoute, handle: handleUserRequest },
-  { pattern: authRoute, handle: handleAuthRequest },
+  { pattern: userRoute, handle: handleUserRequest, requiresDatabase: false },
+  { pattern: authRoute, handle: handleAuthRequest, requiresDatabase: false },
   { pattern: dashboardRoute, handle: handleDashboardRequest },
   { pattern: aiRoute, handle: handleAiRequest, requiresDatabase: false },
 ];
@@ -100,12 +100,18 @@ app.use((error, _request, response, next) => {
     return;
   }
 
-  const status = Number.isInteger(error.status) && error.status >= 400 && error.status <= 599
-    ? error.status
-    : 500;
-  const message = status === 500
+  const prismaErrors = {
+    P2002: { status: 409, message: 'Data dengan nilai tersebut sudah digunakan' },
+    P2003: { status: 409, message: 'Data masih terhubung dengan data lain' },
+    P2014: { status: 409, message: 'Relasi data tidak dapat dihapus' },
+    P2025: { status: 404, message: 'Data tidak ditemukan' },
+  };
+  const prismaError = prismaErrors[error.code];
+  const status = prismaError?.status
+    || (Number.isInteger(error.status) && error.status >= 400 && error.status <= 599 ? error.status : 500);
+  const message = prismaError?.message || (status === 500
     ? 'Terjadi kesalahan pada server API'
-    : error.message;
+    : error.message);
 
   if (status === 500) {
     console.error('API error:', error);
