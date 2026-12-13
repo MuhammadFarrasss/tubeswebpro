@@ -1,3 +1,4 @@
+import { prisma } from './prisma.js';
 import { respond } from './http.js';
 
 export const dashboardRoute = /^\/api\/dashboard$/;
@@ -7,26 +8,51 @@ const ACTIVITY_DATE = new Intl.DateTimeFormat('id-ID', {
   dateStyle: 'medium',
   timeStyle: 'short',
 });
+const BILL_AMOUNT = new Intl.NumberFormat('id-ID', {
+  style: 'currency',
+  currency: 'IDR',
+  maximumFractionDigits: 0,
+});
 
 function monthKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
-function buildStats(database) {
+async function buildStats() {
+  const [
+    totalKendaraan,
+    totalDriver,
+    totalMekanik,
+    kendaraanNormal,
+    kendaraanPerbaikan,
+    pendingKerusakan,
+    billTotal,
+  ] = await Promise.all([
+    prisma.vehicle.count(),
+    prisma.user.count({ where: { role: 'Driver' } }),
+    prisma.user.count({ where: { role: 'Mekanik' } }),
+    prisma.vehicle.count({ where: { status: 'Normal' } }),
+    prisma.vehicle.count({ where: { status: 'Perbaikan' } }),
+    prisma.repairReport.count({ where: { status: 'Pending' } }),
+    prisma.bill.aggregate({ _sum: { nominal: true } }),
+  ]);
+
   return {
-    total_kendaraan: database.kendaraans.length,
-    total_driver: database.users.filter((user) => user.role === 'Driver').length,
-    total_mekanik: database.users.filter((user) => user.role === 'Mekanik').length,
-    kendaraan_normal: database.kendaraans.filter((vehicle) => vehicle.status === 'Normal').length,
-    kendaraan_perbaikan: database.kendaraans.filter((vehicle) => vehicle.status === 'Perbaikan').length,
-    pending_kerusakan: database.kerusakans.filter((report) => report.status === 'Pending').length,
-    total_bill: database.bills.reduce((total, bill) => total + (Number(bill.nominal) || 0), 0),
+    total_kendaraan: totalKendaraan,
+    total_driver: totalDriver,
+    total_mekanik: totalMekanik,
+    kendaraan_normal: kendaraanNormal,
+    kendaraan_perbaikan: kendaraanPerbaikan,
+    pending_kerusakan: pendingKerusakan,
+    total_bill: billTotal._sum.nominal || 0,
   };
 }
 
-function buildChartData(database, now) {
+async function buildChartData(now) {
+  const firstMonth = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
   const months = Array.from({ length: 6 }, (_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
+    const date = new Date(firstMonth.getFullYear(), firstMonth.getMonth() + index, 1);
     return {
       key: monthKey(date),
       bulan: MONTH_LABELS.format(date),
@@ -35,10 +61,13 @@ function buildChartData(database, now) {
     };
   });
   const monthByKey = new Map(months.map((month) => [month.key, month]));
+  const reports = await prisma.repairReport.findMany({
+    where: { createdAt: { gte: firstMonth, lt: nextMonth } },
+    select: { createdAt: true, status: true },
+  });
 
-  database.kerusakans.forEach((report) => {
-    const date = new Date(report.created_at);
-    if (Number.isNaN(date.getTime())) return;
+  reports.forEach((report) => {
+    const date = new Date(report.createdAt);
     const month = monthByKey.get(monthKey(date));
     if (!month) return;
     month.pengajuan += 1;
@@ -48,58 +77,82 @@ function buildChartData(database, now) {
   return months.map(({ bulan, pengajuan, selesai }) => ({ bulan, pengajuan, selesai }));
 }
 
-function buildActivities(database) {
-  const usersById = new Map(database.users.map((user) => [user.id, user]));
-  const vehiclesById = new Map(database.kendaraans.map((vehicle) => [vehicle.id, vehicle]));
+async function buildActivities() {
+  const [reports, bills, receipts, towingRequests] = await Promise.all([
+    prisma.repairReport.findMany({
+      take: 5,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        driver: { select: { username: true } },
+        vehicle: { select: { merek: true } },
+      },
+    }),
+    prisma.bill.findMany({
+      take: 5,
+      orderBy: { createdAt: 'desc' },
+      include: { mechanic: { select: { username: true } } },
+    }),
+    prisma.fuelReceipt.findMany({
+      take: 5,
+      orderBy: { createdAt: 'desc' },
+      include: { driver: { select: { username: true } } },
+    }),
+    prisma.towingRequest.findMany({
+      take: 5,
+      orderBy: { createdAt: 'desc' },
+      include: { driver: { select: { username: true } } },
+    }),
+  ]);
   const activities = [
-    ...database.kerusakans.map((report) => ({
+    ...reports.map((report) => ({
       id: `kerusakan-${report.id}`,
       type: 'kerusakan',
-      message: `${usersById.get(report.driver_id)?.username || 'Driver'} mengajukan perbaikan ${vehiclesById.get(report.kendaraan_id)?.merek || 'kendaraan'}`,
-      created_at: report.created_at,
+      message: `${report.driver?.username || 'Driver'} mengajukan perbaikan ${report.vehicle?.merek || 'kendaraan'}`,
+      createdAt: report.createdAt,
     })),
-    ...database.bills.map((bill) => ({
+    ...bills.map((bill) => ({
       id: `bill-${bill.id}`,
       type: 'bill',
-      message: `${usersById.get(bill.mekanik_id)?.username || 'Mekanik'} submit bill ${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(bill.nominal)}`,
-      created_at: bill.created_at,
+      message: `${bill.mechanic?.username || 'Mekanik'} submit bill ${BILL_AMOUNT.format(bill.nominal)}`,
+      createdAt: bill.createdAt,
     })),
-    ...database.bensin.map((receipt) => ({
+    ...receipts.map((receipt) => ({
       id: `bensin-${receipt.id}`,
       type: 'bensin',
-      message: `${usersById.get(receipt.driver_id)?.username || 'Driver'} upload struk bensin`,
-      created_at: receipt.created_at,
+      message: `${receipt.driver?.username || 'Driver'} upload struk bensin`,
+      createdAt: receipt.createdAt,
     })),
-    ...database.towing.map((request) => ({
+    ...towingRequests.map((request) => ({
       id: `towing-${request.id}`,
       type: 'towing',
-      message: `${usersById.get(request.driver_id)?.username || 'Driver'} mengajukan towing`,
-      created_at: request.created_at,
+      message: `${request.driver?.username || 'Driver'} mengajukan towing`,
+      createdAt: request.createdAt,
     })),
   ];
 
   return activities
-    .filter((activity) => !Number.isNaN(new Date(activity.created_at).getTime()))
-    .sort((left, right) => new Date(right.created_at) - new Date(left.created_at))
+    .filter((activity) => !Number.isNaN(new Date(activity.createdAt).getTime()))
+    .sort((left, right) => new Date(right.createdAt) - new Date(left.createdAt))
     .slice(0, 5)
     .map((activity) => ({
       id: activity.id,
       type: activity.type,
       message: activity.message,
-      time: ACTIVITY_DATE.format(new Date(activity.created_at)),
+      time: ACTIVITY_DATE.format(new Date(activity.createdAt)),
     }));
 }
 
-export function handleDashboardRequest(request, response, _url, database) {
+export async function handleDashboardRequest(request, response) {
   if (request.method !== 'GET') {
     respond(response, 405, { message: 'Method tidak diizinkan' });
     return;
   }
 
-  const now = new Date();
-  respond(response, 200, {
-    stats: buildStats(database),
-    chartData: buildChartData(database, now),
-    activities: buildActivities(database),
-  });
+  const [stats, chartData, activities] = await Promise.all([
+    buildStats(),
+    buildChartData(new Date()),
+    buildActivities(),
+  ]);
+
+  respond(response, 200, { stats, chartData, activities });
 }
