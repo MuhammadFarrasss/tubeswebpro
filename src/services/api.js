@@ -6,12 +6,20 @@ const apiClient = axios.create({
   timeout: 10000,
 });
 
+const AUTH_STORE_KEY = 'sagara_auth';
+
+apiClient.interceptors.request.use((request) => {
+  const session = authService.getSession();
+  if (session?.accessToken) {
+    request.headers.Authorization = `Bearer ${session.accessToken}`;
+  }
+  return request;
+});
+
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => Promise.reject(new Error(error.response?.data?.message || error.message))
 );
-
-const AUTH_STORE_KEY = 'sagara_auth';
 
 export const authService = {
   login: async (role, username, key) => {

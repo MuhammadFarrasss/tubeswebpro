@@ -37,11 +37,19 @@ export async function handleVehicleRequest(request, response, url, database, mat
 
   if (request.method === 'GET' && !id) {
     const query = (url.searchParams.get('search') || '').toLocaleLowerCase();
+    const driverIdParam = url.searchParams.get('driver_id');
+    const driverId = driverIdParam === null ? null : Number(driverIdParam);
+    if (driverId !== null && !Number.isInteger(driverId)) {
+      respond(response, 400, { message: 'driver_id tidak valid' });
+      return;
+    }
+
     const vehicles = database.kendaraans
-      .filter((vehicle) => (
+      .filter((vehicle) => (driverId === null || vehicle.driver_id === driverId)
+        && (
         vehicle.merek.toLocaleLowerCase().includes(query)
         || vehicle.plat_nomor.toLocaleLowerCase().includes(query)
-      ))
+        ))
       .map((vehicle) => withDriver(database, vehicle));
     respond(response, 200, vehicles);
     return;
