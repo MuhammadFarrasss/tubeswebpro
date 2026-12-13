@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              Int             @id @default(autoincrement())
+  username        String          @unique @db.VarChar(32)
+  passwordHash    String          @map("password_hash") @db.VarChar(255)
+  role            String          @db.VarChar(16)
+  gambar          String?         @db.Text
+  createdAt       DateTime        @default(now()) @map("created_at")
+  vehicles        Vehicle[]       @relation("VehicleDriver")
+  fuelReceipts    FuelReceipt[]
+  towing          TowingRequest[]
+  driverReports   RepairReport[]  @relation("ReportDriver")
+  mechanicReports RepairReport[]  @relation("ReportMechanic")
+  bills           Bill[]
+
+  @@map("users")
+}
+
+model Vehicle {
+  id           Int             @id @default(autoincrement())
+  merek        String          @db.VarChar(100)
+  platNomor    String          @unique @map("plat_nomor") @db.VarChar(20)
+  status       String          @default("Normal") @db.VarChar(32)
+  driverId     Int?            @map("driver_id")
+  gambar       String?         @db.Text
+  createdAt    DateTime        @default(now()) @map("created_at")
+  driver       User?           @relation("VehicleDriver", fields: [driverId], references: [id], onDelete: SetNull)
+  fuelReceipts FuelReceipt[]
+  towing       TowingRequest[]
+  reports      RepairReport[]
+
+  @@index([driverId])
+  @@map("kendaraans")
+}
+
+model FuelReceipt {
+  id        Int      @id @default(autoincrement())
+  driverId  Int      @map("driver_id")
+  vehicleId Int      @map("kendaraan_id")
+  nominal   Int
+  gambar    String?  @db.Text
+  status    String   @default("Pending") @db.VarChar(32)
+  createdAt DateTime @default(now()) @map("created_at")
+  driver    User     @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+
+  @@index([driverId, createdAt])
+  @@index([vehicleId])
+  @@map("bensin")
+}
+
+model TowingRequest {
+  id        Int      @id @default(autoincrement())
+  driverId  Int      @map("driver_id")
+  vehicleId Int      @map("kendaraan_id")
+  lokasi    String   @db.VarChar(300)
+  status    String   @default("Pending") @db.VarChar(32)
+  catatan   String?  @db.VarChar(250)
+  createdAt DateTime @default(now()) @map("created_at")
+  driver    User     @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+
+  @@index([driverId, createdAt])
+  @@index([vehicleId])
+  @@map("towing")
+}
+
+model RepairReport {
+  id         Int      @id @default(autoincrement())
+  driverId   Int      @map("driver_id")
+  vehicleId  Int      @map("kendaraan_id")
+  mechanicId Int?     @map("mekanik_id")
+  status     String   @default("Pending") @db.VarChar(32)
+  isAccept   Boolean  @default(false) @map("is_accept")
+  catatan    String   @db.VarChar(1000)
+  kendala    Json
+  gambar     String?  @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+  driver     User     @relation("ReportDriver", fields: [driverId], references: [id], onDelete: Restrict)
+  mechanic   User?    @relation("ReportMechanic", fields: [mechanicId], references: [id], onDelete: SetNull)
+  vehicle    Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  bills      Bill[]
+
+  @@index([driverId, createdAt])
+  @@index([mechanicId, status])
+  @@index([vehicleId])
+  @@map("kerusakans")
+}
+
+model Bill {
+  id         Int          @id @default(autoincrement())
+  repairId   Int          @map("kerusakan_id")
+  mechanicId Int          @map("mekanik_id")
+  nominal    Int
+  deskripsi  String       @db.VarChar(1000)
+  gambar     String?      @db.Text
+  createdAt  DateTime     @default(now()) @map("created_at")
+  repair     RepairReport @relation(fields: [repairId], references: [id], onDelete: Restrict)
+  mechanic   User         @relation(fields: [mechanicId], references: [id], onDelete: Restrict)
+
+  @@index([repairId])
+  @@index([mechanicId, createdAt])
+  @@map("bills")
+}
