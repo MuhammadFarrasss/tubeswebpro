@@ -1,6 +1,7 @@
 import { readObjectBody, respond } from './http.js';
 import { writeDatabase } from './database.js';
 import { addDriverAndVehicle } from './relations.js';
+import { parseDto, towingCreateDto } from './dto.js';
 
 export const towingRoute = /^\/api\/towing(?:\/(\d+))?(?:\/(cancel))?$/;
 
@@ -22,7 +23,7 @@ export async function handleTowingRequest(request, response, url, database, matc
   }
 
   if (request.method === 'POST' && !id && !action) {
-    const payload = await readObjectBody(request);
+    const payload = parseDto(towingCreateDto, await readObjectBody(request));
     const driverId = Number(payload.driver_id);
     const vehicleId = Number(payload.kendaraan_id);
     const lokasi = typeof payload.lokasi === 'string' ? payload.lokasi.trim() : '';

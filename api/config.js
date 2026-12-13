@@ -5,7 +5,7 @@ const DEFAULT_CORS_ORIGINS = ['http://localhost:5173'];
 function parsePort(value) {
   const port = Number(value);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error('API_PORT harus berupa angka antara 1 dan 65535');
+    throw new Error('PORT atau API_PORT harus berupa angka antara 1 dan 65535');
   }
   return port;
 }
