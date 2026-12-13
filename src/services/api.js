@@ -64,12 +64,10 @@ export const userService = {
 
 export const kerusakanService = {
   getAll: (params = {}) => apiClient.get('/kerusakan', { params }),
-  getByDriver: (driverId) => apiClient.get('/kerusakan', { params: { driver_id: driverId } }),
+  getByDriver: () => apiClient.get('/kerusakan'),
   create: (payload) => apiClient.post('/kerusakan', payload),
   approve: (id, mekanikId) => apiClient.patch(`/kerusakan/${id}/approve`, { mekanik_id: mekanikId }),
-  cancel: (id, driverId) => apiClient.patch(`/kerusakan/${id}/cancel`, null, {
-    params: { driver_id: driverId },
-  }),
+  cancel: (id) => apiClient.patch(`/kerusakan/${id}/cancel`),
   complete: (id, mekanikId) => apiClient.patch(`/kerusakan/${id}/complete`, null, {
     params: { mekanik_id: mekanikId },
   }),
