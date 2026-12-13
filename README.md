@@ -2,7 +2,7 @@
 
 Sistem manajemen kendaraan harian berbasis web untuk pengelolaan operasional kendaraan, driver, dan mekanik.
 
-> **Tugas Besar UTS – Web Programming | Kelompok Sagara**
+> **Basis frontend UTS untuk pengembangan Tugas Besar II (UAS) | Kelompok Sagara**
 
 ---
 
@@ -26,7 +26,7 @@ Sistem manajemen kendaraan harian berbasis web untuk pengelolaan operasional ken
 
 ---
 
-## 🛠️ Tech Stack
+## 🛠️ Tech Stack Saat Ini
 
 | Layer | Teknologi |
 |-------|-----------|
@@ -39,6 +39,41 @@ Sistem manajemen kendaraan harian berbasis web untuk pengelolaan operasional ken
 | **Styling** | MUI + Custom CSS (Flexbox, Grid, Media Queries) |
 | **State** | React Context API + useState/useEffect |
 | **Linter** | Oxlint |
+
+### Target Tugas Besar II (UAS)
+
+Frontend React yang dibuat saat UTS tetap digunakan. Backend lokal saat ini masih
+menggunakan HTTP server Node.js dan penyimpanan `db.json`; teknologi di bawah ini
+adalah pekerjaan yang harus diselesaikan untuk memenuhi spesifikasi UAS, bukan
+fitur yang sudah tersedia.
+
+| Requirement UAS | Target |
+|-----------------|--------|
+| Backend REST API | Express.js (atau NestJS), HTTP methods/status codes yang tepat |
+| Database | PostgreSQL di Neon dengan Prisma ORM |
+| Authentication | JWT dan authorization berbasis role |
+| Validasi dan error | Validasi DTO, sanitization, dan error handling terpusat |
+| Testing | Jest/Vitest untuk unit dan integration test |
+| API documentation | Swagger/OpenAPI |
+| LLM/AI | Groq, Gemini, atau provider lain melalui backend |
+| Deployment | Backend Render, frontend Vercel, database Neon |
+
+### Status terhadap Checklist UAS
+
+| Requirement | Status di repository saat ini |
+|-------------|-------------------------------|
+| Frontend dari UTS | Sudah ada; halaman operasional terhubung ke API lokal |
+| REST API dan CRUD | Sebagian sudah ada di API lokal, perlu dipindahkan/diterapkan pada backend UAS |
+| Prisma + PostgreSQL/Neon | Belum; data API lokal tersimpan di `db.json` |
+| JWT authentication/authorization | Belum; login lokal belum menerbitkan atau memvalidasi JWT |
+| DTO validation dan sanitization | Validasi dasar ada di sejumlah endpoint; belum menggunakan DTO |
+| Error handling | Sudah ada penanganan dasar; perlu diseragamkan pada backend UAS |
+| Jest/Vitest | Belum ada test runner/test suite backend |
+| Swagger/OpenAPI | Belum ada |
+| LLM/AI | Belum ada; contoh API publik di frontend bukan integrasi LLM |
+| CORS dan environment variables | Environment frontend tersedia; konfigurasi backend UAS perlu dibuat |
+| Optimization | Perlu diterapkan dan diverifikasi pada backend dan frontend |
+| Deployment production | Belum dikonfigurasi |
 
 ---
 
@@ -146,7 +181,7 @@ npm run preview
 - ✅ 4 halaman Driver (Dashboard, Laporan Kerusakan, Struk Bensin, Towing)
 - ✅ 2 halaman Mekanik (Dashboard, Detail Kerusakan)
 
-### Technical Requirements
+### Fondasi Frontend UTS yang Sudah Tersedia
 - ✅ React 19 + Vite (modern JS framework)
 - ✅ React Router DOM v7 (navigasi antar halaman)
 - ✅ Axios + Mock Fetch (semua data di-fetch, tidak hardcoded langsung di render)
@@ -166,16 +201,88 @@ npm run preview
 
 ---
 
-## 👥 Kontribusi Tim
+## 👥 Pembagian Tugas Tugas Besar II (UAS)
+
+Pembagian berikut menggunakan nama anggota yang sudah tercantum di repository.
+Setiap pemilik fitur bertanggung jawab atas API REST, Prisma CRUD, validasi/
+sanitization, error handling, dan test untuk fitur miliknya. Untuk memenuhi
+penilaian individu, setiap anggota juga menambahkan satu use case LLM yang relevan
+melalui service LLM bersama; jangan mengirim token, key, atau data sensitif ke
+provider LLM.
 
 | Anggota | Branch | Tanggung Jawab |
 |---------|--------|----------------|
-| Reza | `feature/reza` | Landing Page + Login Page + Auth System |
-| Nadya | `feature/nadya` | Admin Dashboard + Chart + Recent Activities |
-| Bintang | `feature/bintang` | Admin Kendaraan + Admin Generate Key |
-| Delvin | `feature/delvin` | Admin Pengajuan Perbaikan + Admin Laporan Biaya |
-| Duhan | `feature/duhan` | Driver Dashboard + Driver Laporan Kerusakan |
-| Farras | `feature/farras` | Driver Struk Bensin + Driver Towing + Mekanik Dashboard + Mekanik Detail Kerusakan |
+| Reza | `feature/reza-auth-api` | Fondasi Express, konfigurasi CORS/env, error handler, Swagger/OpenAPI, JWT + role authorization, user API; LLM: FAQ/panduan umum yang tidak memakai data akun |
+| Bintang | `feature/bintang-prisma-kendaraan` | Prisma schema/migration Neon dan CRUD kendaraan; LLM: pencarian kendaraan berbasis bahasa alami |
+| Nadya | `feature/nadya-dashboard` | Dashboard admin, endpoint statistik, optimasi query; LLM: ringkasan statistik tanpa data sensitif |
+| Delvin | `feature/delvin-perbaikan-bill` | Workflow pengajuan/perbaikan dan bill; LLM: estimasi/ringkasan perbaikan sebagai rekomendasi, bukan penentu tagihan |
+| Duhan | `feature/duhan-driver-llm` | Laporan kerusakan dan bensin; service/provider LLM bersama serta klasifikasi/ringkasan laporan kerusakan |
+| Farras | `feature/farras-mekanik-towing` | Workflow mekanik dan towing, integrasi halaman frontend terkait; LLM: rekomendasi tindak lanjut perawatan/towing; koordinasi deployment Render/Vercel |
+
+### Urutan Commit per Fitur
+
+Commit dilakukan kecil dan fokus setelah fitur terkait selesai serta lolos test.
+Gunakan Conventional Commits; contoh pesan commit yang disarankan:
+
+| Urutan | Pemilik | Fitur | Contoh commit |
+|--------|---------|-------|---------------|
+| 1 | Reza | Fondasi backend, env, CORS, Swagger, error handler | `chore(api): bootstrap Express, CORS, Swagger, and error handling` |
+| 2 | Bintang | Prisma schema, migration, dan koneksi Neon | `feat(db): add Prisma schema and Neon migrations` |
+| 3 | Reza | Login JWT, role authorization, dan user API | `feat(auth): add JWT authentication and role authorization` |
+| 4 | Bintang | CRUD kendaraan + validasi dan test | `feat(vehicles): add validated Prisma CRUD and tests` |
+| 5 | Nadya | API dashboard, integrasi UI, optimasi, dan ringkasan LLM | `feat(dashboard): add admin metrics and AI summary` |
+| 6 | Delvin | API perbaikan/bill, validasi, test, dan estimasi LLM | `feat(repairs): add repair and bill workflows` |
+| 7 | Duhan | API laporan/bensin, test, dan klasifikasi LLM | `feat(driver): add damage and fuel workflows with AI triage` |
+| 8 | Farras | API towing/mekanik dan integrasi UI | `feat(mechanic): add towing and repair workflows` |
+| 9 | Semua pemilik fitur | Test unit/integrasi untuk fitur masing-masing | `test(api): cover <nama-fitur> endpoints` |
+| 10 | Farras (koordinator), semua anggota review | Konfigurasi deployment Render/Vercel dan verifikasi Neon | `chore(deploy): configure production deployment` |
+| 11 | Reza (koordinator), semua anggota kontribusi | Setup, dokumentasi API, laporan, screenshot, dan presentasi | `docs: document UAS setup and feature ownership` |
+
+Jika satu fitur memerlukan beberapa commit, pecah berdasarkan perubahan yang
+bermakna (misalnya `feat`, `test`, lalu `docs`) dan tetap gunakan prefix fitur
+yang sama. Jangan gabungkan perubahan fitur berbeda dalam satu commit.
+
+### Cara Branch, Commit, dan Push
+
+Jalankan dari root repository. Ganti `<nama-branch>` dengan branch pada tabel
+pembagian tugas.
+
+```bash
+# Sinkronkan branch utama, lalu buat branch fitur sendiri
+git switch main
+git pull origin main
+git switch -c <nama-branch>
+
+# Setelah mengerjakan satu fitur, periksa perubahan dan test
+git status
+npm run lint
+npm run build
+
+# Stage hanya file untuk fitur ini, kemudian commit
+git add <file-yang-diubah>
+git commit -m "feat(<scope>): <ringkasan fitur>"
+
+# Kirim branch ke GitHub dan buat Pull Request ke main
+git push -u origin <nama-branch>
+```
+
+Contoh untuk fitur API kendaraan:
+
+```bash
+git switch main
+git pull origin main
+git switch -c feature/bintang-prisma-kendaraan
+# Kerjakan fitur, lalu jalankan test backend yang sudah disediakan.
+git add api/vehicles.js prisma/
+git commit -m "feat(vehicles): add validated Prisma CRUD and tests"
+git push -u origin feature/bintang-prisma-kendaraan
+```
+
+Sebelum merge, buat Pull Request, minta minimal satu anggota melakukan review,
+pastikan test/build lolos, dan selesaikan konflik dengan perubahan terbaru dari
+`main`. Jangan commit file `.env` atau secret; simpan key provider/deployment di
+environment variables masing-masing platform. Simpan hanya nama variabel tanpa
+nilainya di `.env.example`.
 
 ---
 
