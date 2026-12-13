@@ -128,13 +128,13 @@ Endpoint saran awal AI menerima `POST /api/ai/repair-advice` dengan body `{ "des
 
 Swagger UI tersedia di **http://localhost:3001/api-docs** dan spesifikasi OpenAPI JSON di **http://localhost:3001/api-docs.json**. Health check tersedia di **http://localhost:3001/health**.
 Express server dan middleware ada di `api-server.js`; konfigurasi port/CORS ada di `api/config.js`; Prisma schema dan migration awal ada di `prisma/`. Handler endpoint dipisah di folder `api/`.
-Prisma schema, migration awal PostgreSQL, dan script impor data demo sudah disiapkan. Namun, endpoint operasional belum memakai Prisma; mengisi `DATABASE_URL` saja belum memindahkan penyimpanan API dari `db.json` ke Neon.
+Prisma schema, migration awal PostgreSQL, dan script impor data demo sudah disiapkan. Dashboard admin membaca statistik, tren pengajuan, dan aktivitas terbaru dari PostgreSQL melalui Prisma. Endpoint operasional lainnya masih memakai `db.json`; mengisi `DATABASE_URL` saja belum memindahkan seluruh penyimpanan API ke Neon.
 Endpoint struk bensin: `GET /api/bensin?driver_id=<id>`, `POST /api/bensin`, dan `PATCH /api/bensin/<id>/cancel?driver_id=<id>`. Foto struk menerima JPEG, PNG, atau WebP hingga 1 MB.
 Endpoint towing: `GET /api/towing?driver_id=<id>`, `POST /api/towing`, dan `PATCH /api/towing/<id>/cancel?driver_id=<id>`. Lokasi harus 10–300 karakter dan catatan maksimal 250 karakter.
 Workflow perbaikan: `GET /api/kerusakan` (opsional `driver_id`, `mekanik_id`, `status`), `POST /api/kerusakan`, `PATCH /api/kerusakan/<id>/approve`, dan `PATCH /api/kerusakan/<id>/complete?mekanik_id=<id>`. Laporan Pending dapat dibatalkan dengan `PATCH /api/kerusakan/<id>/cancel?driver_id=<id>`. Bill menggunakan `GET /api/bills` dan `POST /api/bills`.
 Manajemen akun menggunakan `GET /api/users` (opsional `search` dan `role`), `POST /api/users`, `PUT /api/users/<id>`, dan `DELETE /api/users/<id>`. Username harus unik (3–32 karakter), role harus Admin/Driver/Mekanik, dan key harus unik dengan 8 karakter alfanumerik. User yang masih terhubung dengan data operasional tidak dapat dihapus atau berpindah role.
 Login menggunakan `POST /api/auth/login` dengan body `{ "role": "Driver", "username": "budi_driver", "key": "DRV98765" }`. Login berhasil mengembalikan access token JWT; kirim token tersebut sebagai `Authorization: Bearer <token>` untuk endpoint API. JWT_SECRET harus diisi di `.env`.
-Dashboard admin menggunakan `GET /api/dashboard` yang mengembalikan ringkasan statistik, tren pengajuan enam bulan terakhir, dan lima aktivitas operasional terbaru dari data di `db.json`.
+Dashboard admin menggunakan `GET /api/dashboard` yang mengembalikan ringkasan statistik, tren pengajuan enam bulan terakhir, dan lima aktivitas operasional terbaru dari PostgreSQL melalui Prisma.
 
 Isi `.env` dengan `DATABASE_URL` dari Neon, `JWT_SECRET` acak minimal 32 karakter, `GROQ_API_KEY`, `CORS_ORIGINS`, dan pengaturan frontend bila perlu. File `.env` berisi konfigurasi lokal dan tidak boleh di-commit; `.env.example` hanya berisi nama variabel dan petunjuk.
 

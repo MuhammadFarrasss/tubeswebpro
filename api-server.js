@@ -25,7 +25,7 @@ const routes = [
   { pattern: billRoute, handle: handleBillRequest },
   { pattern: userRoute, handle: handleUserRequest },
   { pattern: authRoute, handle: handleAuthRequest },
-  { pattern: dashboardRoute, handle: handleDashboardRequest },
+  { pattern: dashboardRoute, handle: handleDashboardRequest, requiresDatabase: false },
   { pattern: aiRoute, handle: handleAiRequest, requiresDatabase: false },
 ];
 
