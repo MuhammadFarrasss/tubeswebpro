@@ -15,7 +15,6 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import ShuffleIcon from '@mui/icons-material/Shuffle';
-import CheckIcon from '@mui/icons-material/Check';
 import { toast } from 'react-toastify';
 
 const ROLES = ['Admin', 'Driver', 'Mekanik'];
@@ -27,16 +26,26 @@ const ROLE_COLORS = {
 
 const generateKey = () => {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  return Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+  const key = [];
+  const randomBytes = new Uint8Array(16);
+  while (key.length < 8) {
+    crypto.getRandomValues(randomBytes);
+    for (const byte of randomBytes) {
+      if (byte < 252) key.push(chars[byte % chars.length]);
+      if (key.length === 8) break;
+    }
+  }
+  return key.join('');
 };
 
-function validateUserForm(form) {
+function validateUserForm(form, isEdit) {
   const errors = {};
   if (!form.username.trim())       errors.username = 'Username wajib diisi';
   else if (form.username.length < 3) errors.username = 'Minimal 3 karakter';
   else if (!/^[a-z0-9_]+$/i.test(form.username)) errors.username = 'Hanya huruf, angka, underscore';
-  if (!form.key.trim())            errors.key = 'Key wajib diisi';
-  else if (form.key.length !== 8)  errors.key = 'Key harus tepat 8 karakter';
+  if ((!isEdit || form.key.trim()) && !/^[A-Z0-9]{8}$/.test(form.key)) {
+    errors.key = 'Key harus tepat 8 karakter alfanumerik';
+  }
   if (!form.role)                  errors.role = 'Role wajib dipilih';
   return errors;
 }
@@ -47,7 +56,7 @@ export default function AdminGenerateKey() {
   const [error, setError]           = useState('');
   const [search, setSearch]         = useState('');
   const [filterRole, setFilterRole] = useState('all');
-  const [copiedId, setCopiedId]     = useState(null);
+  const [newKey, setNewKey]         = useState('');
   const searchTimer                 = useRef(null);
 
   const [modalOpen, setModalOpen]   = useState(false);
@@ -81,20 +90,13 @@ export default function AdminGenerateKey() {
     fetchData(search, r);
   };
 
-  const copyKey = (key, id) => {
-    navigator.clipboard.writeText(key);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
-    toast.info('Key disalin!', { autoClose: 1500 });
-  };
-
   const openCreate = () => { setForm({ ...emptyForm, key: generateKey() }); setEditTarget(null); setFormErrors({}); setModalOpen(true); };
-  const openEdit   = (u) => { setForm({ username: u.username, role: u.role, key: u.key }); setEditTarget(u); setFormErrors({}); setModalOpen(true); };
+  const openEdit   = (u) => { setForm({ username: u.username, role: u.role, key: '' }); setEditTarget(u); setFormErrors({}); setModalOpen(true); };
   const closeModal = () => { setModalOpen(false); setEditTarget(null); setFormErrors({}); };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const errs = validateUserForm(form);
+    const errs = validateUserForm(form, Boolean(editTarget));
     if (Object.keys(errs).length) { setFormErrors(errs); return; }
     setSubmitting(true);
     try {
@@ -105,6 +107,7 @@ export default function AdminGenerateKey() {
         await userService.create(form);
         toast.success('User berhasil dibuat');
       }
+      setNewKey(form.key);
       closeModal();
       fetchData();
     } catch (err) {
@@ -183,16 +186,9 @@ export default function AdminGenerateKey() {
                         <Chip label={u.role} size="small" sx={{ background: rc.bg, color: rc.color, fontWeight: 700, fontSize: '0.7rem', border: 'none' }} />
                       </TableCell>
                       <TableCell>
-                        <Box display="flex" alignItems="center" gap={1}>
-                          <Typography sx={{ fontFamily: 'monospace', color: '#94A3B8', fontWeight: 700, letterSpacing: '0.15em', fontSize: '0.85rem' }}>
-                            {u.key}
-                          </Typography>
-                          <Tooltip title={copiedId === u.id ? 'Tersalin!' : 'Salin key'}>
-                            <IconButton size="small" onClick={() => copyKey(u.key, u.id)} aria-label={`Salin key ${u.username}`} sx={{ color: '#64748B', '&:hover': { color: '#fff' } }}>
-                              {copiedId === u.id ? <CheckIcon sx={{ fontSize: 16, color: '#22C55E' }} /> : <ContentCopyIcon sx={{ fontSize: 16 }} />}
-                            </IconButton>
-                          </Tooltip>
-                        </Box>
+                        <Typography sx={{ color: '#94A3B8', fontSize: '0.8rem' }}>
+                          Tersimpan aman
+                        </Typography>
                       </TableCell>
                       <TableCell sx={{ color: '#64748B', fontSize: '0.8rem' }}>{u.created_at}</TableCell>
                       <TableCell>
@@ -232,13 +228,16 @@ export default function AdminGenerateKey() {
               </FormControl>
               <Box>
                 <TextField
-                  label="Key Akses (8 karakter)"
+                  label={editTarget ? 'Key Akses baru (opsional)' : 'Key Akses (8 karakter)'}
                   value={form.key}
                   onChange={(e) => setForm({ ...form, key: e.target.value.toUpperCase().slice(0, 8) })}
                   error={!!formErrors.key}
-                  helperText={formErrors.key}
-                  fullWidth required
-                  inputProps={{ maxLength: 8, style: { fontFamily: 'monospace', letterSpacing: '0.2em', fontWeight: 700 }, 'aria-required': true }}
+                  helperText={formErrors.key || (editTarget
+                    ? 'Kosongkan untuk mempertahankan key saat ini.'
+                    : 'Catat key ini; key hanya ditampilkan setelah disimpan.')}
+                  fullWidth
+                  required={!editTarget}
+                  inputProps={{ maxLength: 8, style: { fontFamily: 'monospace', letterSpacing: '0.2em', fontWeight: 700 }, 'aria-required': !editTarget }}
                   InputProps={{
                     endAdornment: (
                       <InputAdornment position="end">
@@ -251,9 +250,11 @@ export default function AdminGenerateKey() {
                     ),
                   }}
                 />
-                <Typography variant="caption" sx={{ color: '#475569', mt: 0.5, display: 'block' }}>
-                  {form.key.length}/8 karakter · Klik 🔀 untuk generate otomatis
-                </Typography>
+                {!editTarget && (
+                  <Typography variant="caption" sx={{ color: '#475569', mt: 0.5, display: 'block' }}>
+                    {form.key.length}/8 karakter · Klik 🔀 untuk generate otomatis
+                  </Typography>
+                )}
               </Box>
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 3, gap: 1 }}>
@@ -263,6 +264,38 @@ export default function AdminGenerateKey() {
               </Button>
             </DialogActions>
           </Box>
+        </Dialog>
+
+        <Dialog open={Boolean(newKey)} onClose={() => setNewKey('')} maxWidth="xs" fullWidth aria-labelledby="new-key-title">
+          <DialogTitle id="new-key-title">Simpan key akses</DialogTitle>
+          <DialogContent>
+            <Typography variant="body2" sx={{ mb: 2 }}>
+              Key ini hanya ditampilkan sekarang. Simpan dengan aman sebelum menutup.
+            </Typography>
+            <Box display="flex" alignItems="center" justifyContent="space-between" gap={1}>
+              <Typography sx={{ fontFamily: 'monospace', fontWeight: 700, letterSpacing: '0.2em' }}>
+                {newKey}
+              </Typography>
+              <Tooltip title="Salin key">
+                <IconButton
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(newKey);
+                      toast.info('Key disalin!', { autoClose: 1500 });
+                    } catch {
+                      toast.error('Gagal menyalin key. Silakan salin secara manual.');
+                    }
+                  }}
+                  aria-label="Salin key baru"
+                >
+                  <ContentCopyIcon />
+                </IconButton>
+              </Tooltip>
+            </Box>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setNewKey('')}>Saya sudah menyimpan key</Button>
+          </DialogActions>
         </Dialog>
 
         {/* Delete dialog */}

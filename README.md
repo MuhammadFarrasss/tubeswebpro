@@ -111,6 +111,7 @@ Copy-Item .env.example .env
 # Siapkan Prisma Client dan terapkan migration ke Neon
 npm run db:generate
 npm run db:migrate
+npm run db:seed
 
 # Jalankan development server
 npm run dev
@@ -123,12 +124,12 @@ npm test
 ```
 
 Aplikasi akan berjalan di: **http://localhost:5173**
-API autentikasi berjalan di **http://localhost:3001/api/auth/login**, dashboard di **http://localhost:3001/api/dashboard**, akun di **http://localhost:3001/api/users**, kendaraan di **http://localhost:3001/api/kendaraans**, laporan kerusakan di **http://localhost:3001/api/kerusakan**, bill perbaikan di **http://localhost:3001/api/bills**, struk bensin di **http://localhost:3001/api/bensin**, dan towing di **http://localhost:3001/api/towing**. Endpoint laporan kerusakan dan bill memakai PostgreSQL melalui Prisma; endpoint lainnya masih menggunakan `db.json` dan akan dimigrasikan bertahap.
+API autentikasi berjalan di **http://localhost:3001/api/auth/login**, dashboard di **http://localhost:3001/api/dashboard**, akun di **http://localhost:3001/api/users**, kendaraan di **http://localhost:3001/api/kendaraans**, laporan kerusakan di **http://localhost:3001/api/kerusakan**, bill perbaikan di **http://localhost:3001/api/bills**, struk bensin di **http://localhost:3001/api/bensin**, dan towing di **http://localhost:3001/api/towing**. Login, akun, kendaraan, laporan kerusakan, dan bill memakai PostgreSQL melalui Prisma. Dashboard, bensin, dan towing masih memakai `db.json` dan akan dimigrasikan bertahap.
 Endpoint saran awal AI menerima `POST /api/ai/repair-advice` dengan body `{ "description": "..." }`. Endpoint ini memerlukan JWT dan `GROQ_API_KEY`; hasilnya hanya saran awal, bukan diagnosis atau keputusan perbaikan.
 
 Swagger UI tersedia di **http://localhost:3001/api-docs** dan spesifikasi OpenAPI JSON di **http://localhost:3001/api-docs.json**. Health check tersedia di **http://localhost:3001/health**.
 Express server dan middleware ada di `api-server.js`; konfigurasi port/CORS ada di `api/config.js`; Prisma schema dan migration awal ada di `prisma/`. Handler endpoint dipisah di folder `api/`.
-Prisma schema, migration awal PostgreSQL, dan script impor data demo sudah disiapkan. Endpoint laporan kerusakan dan bill sudah memakai Prisma. Endpoint lainnya masih memakai `db.json`; mengisi `DATABASE_URL` saja belum memindahkan seluruh penyimpanan API ke Neon.
+Prisma schema, migration awal PostgreSQL, dan script impor data demo sudah disiapkan. Jalankan `npm run db:seed` untuk menyalin data contoh dari `db.json` ke PostgreSQL; key akun disimpan sebagai hash. Endpoint manajemen akun hanya menampilkan key baru satu kali dan tidak pernah mengembalikan hash. Endpoint laporan kerusakan dan bill juga sudah memakai Prisma; dashboard, bensin, dan towing masih memakai `db.json`.
 Endpoint struk bensin: `GET /api/bensin?driver_id=<id>`, `POST /api/bensin`, dan `PATCH /api/bensin/<id>/cancel?driver_id=<id>`. Foto struk menerima JPEG, PNG, atau WebP hingga 1 MB.
 Endpoint towing: `GET /api/towing?driver_id=<id>`, `POST /api/towing`, dan `PATCH /api/towing/<id>/cancel?driver_id=<id>`. Lokasi harus 10–300 karakter dan catatan maksimal 250 karakter.
 Workflow perbaikan: `GET /api/kerusakan` (opsional `driver_id`, `mekanik_id`, `status`), `POST /api/kerusakan`, `PATCH /api/kerusakan/<id>/approve`, dan `PATCH /api/kerusakan/<id>/complete?mekanik_id=<id>`. Laporan Pending dapat dibatalkan dengan `PATCH /api/kerusakan/<id>/cancel`. Untuk Driver, server mengambil identitas dari JWT saat membaca, membuat, dan membatalkan laporan; klien tidak perlu mengirim `driver_id`. Bill menggunakan `GET /api/bills` dan `POST /api/bills`.
