@@ -24,8 +24,18 @@ const prismaMock = vi.hoisted(() => ({
   },
   repairReport: { count: vi.fn(), findMany: vi.fn() },
   bill: { aggregate: vi.fn(), findMany: vi.fn() },
-  fuelReceipt: { findMany: vi.fn() },
-  towingRequest: { findMany: vi.fn() },
+  fuelReceipt: {
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    updateMany: vi.fn(),
+  },
+  towingRequest: {
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    updateMany: vi.fn(),
+  },
 }));
 
 vi.mock('./api/prisma.js', () => ({ prisma: prismaMock }));
@@ -53,7 +63,13 @@ beforeEach(() => {
   prismaMock.bill.aggregate.mockResolvedValue({ _sum: { nominal: null } });
   prismaMock.bill.findMany.mockResolvedValue([]);
   prismaMock.fuelReceipt.findMany.mockResolvedValue([]);
+  prismaMock.fuelReceipt.findUnique.mockResolvedValue(null);
+  prismaMock.fuelReceipt.create.mockResolvedValue(null);
+  prismaMock.fuelReceipt.updateMany.mockResolvedValue({ count: 1 });
   prismaMock.towingRequest.findMany.mockResolvedValue([]);
+  prismaMock.towingRequest.findUnique.mockResolvedValue(null);
+  prismaMock.towingRequest.create.mockResolvedValue(null);
+  prismaMock.towingRequest.updateMany.mockResolvedValue({ count: 1 });
   prisma.user.findFirst.mockResolvedValue(null);
   prisma.user.findMany.mockResolvedValue([]);
   prisma.user.findUnique.mockResolvedValue(null);
@@ -251,6 +267,9 @@ describe('API foundation', () => {
 
     expect(response.status).toBe(200);
     expect(Array.isArray(response.body)).toBe(true);
+    expect(prisma.towingRequest.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { driverId: 1 },
+    }));
   });
 
   it('limits driver vehicle lists to their assigned vehicles', async () => {
@@ -347,6 +366,78 @@ describe('API foundation', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.message).toMatch(/lokasi/);
+  });
+
+  it('creates fuel receipts using the authenticated driver identity', async () => {
+    const createdAt = new Date('2026-12-10T10:00:00.000Z');
+    prisma.user.findFirst.mockResolvedValue({ id: 1 });
+    prisma.vehicle.findFirst.mockResolvedValue({ id: 2 });
+    prisma.fuelReceipt.create.mockResolvedValue({
+      id: 3,
+      driverId: 1,
+      vehicleId: 2,
+      nominal: 25000,
+      gambar: null,
+      status: 'Pending',
+      createdAt,
+      driver: { id: 1, username: 'driver_a', role: 'Driver', gambar: null, createdAt },
+      vehicle: {
+        id: 2,
+        merek: 'Avanza',
+        platNomor: 'B1234CD',
+        status: 'Normal',
+        driverId: 1,
+        gambar: null,
+        createdAt,
+      },
+    });
+
+    const response = await request(app)
+      .post('/api/bensin')
+      .set('Authorization', bearerToken('Driver'))
+      .send({ kendaraan_id: 2, nominal: 25000 });
+
+    expect(response.status).toBe(201);
+    expect(response.body.driver_id).toBe(1);
+    expect(prisma.fuelReceipt.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ driverId: 1, vehicleId: 2 }),
+    }));
+  });
+
+  it('creates towing requests using the authenticated driver identity', async () => {
+    const createdAt = new Date('2026-12-10T10:00:00.000Z');
+    prisma.user.findFirst.mockResolvedValue({ id: 1 });
+    prisma.vehicle.findFirst.mockResolvedValue({ id: 2 });
+    prisma.towingRequest.create.mockResolvedValue({
+      id: 3,
+      driverId: 1,
+      vehicleId: 2,
+      lokasi: 'Jl. Merdeka nomor 10',
+      catatan: '',
+      status: 'Pending',
+      createdAt,
+      driver: { id: 1, username: 'driver_a', role: 'Driver', gambar: null, createdAt },
+      vehicle: {
+        id: 2,
+        merek: 'Avanza',
+        platNomor: 'B1234CD',
+        status: 'Normal',
+        driverId: 1,
+        gambar: null,
+        createdAt,
+      },
+    });
+
+    const response = await request(app)
+      .post('/api/towing')
+      .set('Authorization', bearerToken('Driver'))
+      .send({ kendaraan_id: 2, lokasi: 'Jl. Merdeka nomor 10' });
+
+    expect(response.status).toBe(201);
+    expect(response.body.driver_id).toBe(1);
+    expect(prisma.towingRequest.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ driverId: 1, vehicleId: 2 }),
+    }));
   });
 
   it('reports missing Groq configuration instead of returning a fake result', async () => {
