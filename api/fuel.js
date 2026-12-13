@@ -1,78 +1,155 @@
+import { prisma } from './prisma.js';
 import { readObjectBody, respond } from './http.js';
-import { writeDatabase } from './database.js';
-import { addDriverAndVehicle } from './relations.js';
 
 export const fuelRoute = /^\/api\/bensin(?:\/(\d+))?(?:\/(cancel))?$/;
 
-export async function handleFuelRequest(request, response, url, database, match) {
+const fuelRelations = {
+  driver: {
+    select: { id: true, username: true, role: true, gambar: true, createdAt: true },
+  },
+  vehicle: {
+    select: {
+      id: true,
+      merek: true,
+      platNomor: true,
+      status: true,
+      driverId: true,
+      gambar: true,
+      createdAt: true,
+    },
+  },
+};
+
+function positiveInteger(value) {
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function serializeUser(user) {
+  if (!user) return null;
+  return {
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    gambar: user.gambar,
+    created_at: user.createdAt.toISOString(),
+  };
+}
+
+function serializeVehicle(vehicle) {
+  if (!vehicle) return null;
+  return {
+    id: vehicle.id,
+    merek: vehicle.merek,
+    plat_nomor: vehicle.platNomor,
+    status: vehicle.status,
+    driver_id: vehicle.driverId,
+    gambar: vehicle.gambar,
+    created_at: vehicle.createdAt.toISOString(),
+  };
+}
+
+function serializeFuelReceipt(receipt) {
+  return {
+    id: receipt.id,
+    driver_id: receipt.driverId,
+    kendaraan_id: receipt.vehicleId,
+    nominal: receipt.nominal,
+    gambar: receipt.gambar,
+    status: receipt.status,
+    created_at: receipt.createdAt.toISOString(),
+    driver: serializeUser(receipt.driver),
+    kendaraan: serializeVehicle(receipt.vehicle),
+  };
+}
+
+function isValidReceiptImage(image) {
+  return image == null || (
+    typeof image === 'string'
+    && image.length <= 1400000
+    && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(image)
+  );
+}
+
+export async function handleFuelRequest(request, response, url, _database, match) {
   const [, id, action] = match;
 
   if (request.method === 'GET' && !id && !action) {
-    const driverIdParam = url.searchParams.get('driver_id');
-    const driverId = Number(driverIdParam);
-    if (driverIdParam === null || !Number.isInteger(driverId)) {
+    const driverId = positiveInteger(url.searchParams.get('driver_id'));
+    if (driverId === null) {
       respond(response, 400, { message: 'driver_id wajib diisi' });
       return;
     }
 
-    respond(response, 200, database.bensin
-      .filter((receipt) => receipt.driver_id === driverId)
-      .map((receipt) => addDriverAndVehicle(database, receipt)));
+    const receipts = await prisma.fuelReceipt.findMany({
+      where: { driverId },
+      include: fuelRelations,
+      orderBy: { createdAt: 'desc' },
+    });
+    respond(response, 200, receipts.map(serializeFuelReceipt));
     return;
   }
 
   if (request.method === 'POST' && !id && !action) {
     const payload = await readObjectBody(request);
-    const driverId = Number(payload.driver_id);
-    const vehicleId = Number(payload.kendaraan_id);
+    const driverId = positiveInteger(payload.driver_id);
+    const vehicleId = positiveInteger(payload.kendaraan_id);
     const nominal = Number(payload.nominal);
-    const driver = database.users.find((user) => user.id === driverId && user.role === 'Driver');
-    const vehicle = database.kendaraans.find((item) => item.id === vehicleId && item.driver_id === driverId);
 
-    if (!driver) {
+    if (driverId === null
+      || !await prisma.user.findFirst({
+        where: { id: driverId, role: 'Driver' },
+        select: { id: true },
+      })) {
       respond(response, 400, { message: 'Driver tidak ditemukan' });
       return;
     }
-    if (!vehicle) {
+    if (vehicleId === null
+      || !await prisma.vehicle.findFirst({
+        where: { id: vehicleId, driverId },
+        select: { id: true },
+      })) {
       respond(response, 400, { message: 'Kendaraan tidak ditemukan atau bukan milik driver ini' });
       return;
     }
-    if (!Number.isFinite(nominal) || nominal < 10000 || nominal > 5000000) {
+    if (!Number.isSafeInteger(nominal) || nominal < 10000 || nominal > 5000000) {
       respond(response, 400, { message: 'Nominal harus antara Rp 10.000 dan Rp 5.000.000' });
       return;
     }
-    if (payload.gambar != null
-      && (typeof payload.gambar !== 'string'
-        || payload.gambar.length > 1400000
-        || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(payload.gambar))) {
+    if (!isValidReceiptImage(payload.gambar)) {
       respond(response, 400, { message: 'Foto struk harus berupa gambar JPEG, PNG, atau WebP' });
       return;
     }
 
-    const receipt = {
-      id: Math.max(0, ...database.bensin.map((item) => item.id)) + 1,
-      driver_id: driverId,
-      kendaraan_id: vehicleId,
-      nominal,
-      gambar: payload.gambar || null,
-      status: 'Pending',
-      created_at: new Date().toISOString(),
-    };
-    database.bensin.push(receipt);
-    await writeDatabase(database);
-    respond(response, 201, addDriverAndVehicle(database, receipt));
+    const receipt = await prisma.fuelReceipt.create({
+      data: {
+        driverId,
+        vehicleId,
+        nominal,
+        gambar: payload.gambar || null,
+        status: 'Pending',
+      },
+      include: fuelRelations,
+    });
+    respond(response, 201, serializeFuelReceipt(receipt));
     return;
   }
 
-  const receipt = database.bensin.find((item) => item.id === Number(id));
+  const receiptId = positiveInteger(id);
+  const receipt = receiptId === null
+    ? null
+    : await prisma.fuelReceipt.findUnique({
+      where: { id: receiptId },
+      include: fuelRelations,
+    });
   if (!receipt) {
     respond(response, 404, { message: 'Struk bensin tidak ditemukan' });
     return;
   }
 
   if (request.method === 'PATCH' && action === 'cancel') {
-    const driverId = Number(url.searchParams.get('driver_id'));
-    if (!Number.isInteger(driverId) || receipt.driver_id !== driverId) {
+    const driverId = positiveInteger(url.searchParams.get('driver_id'));
+    if (driverId === null || receipt.driverId !== driverId) {
       respond(response, 403, { message: 'Tidak dapat membatalkan struk milik driver lain' });
       return;
     }
@@ -81,9 +158,20 @@ export async function handleFuelRequest(request, response, url, database, match)
       return;
     }
 
-    receipt.status = 'Cancelled';
-    await writeDatabase(database);
-    respond(response, 200, addDriverAndVehicle(database, receipt));
+    const result = await prisma.fuelReceipt.updateMany({
+      where: { id: receipt.id, driverId, status: 'Pending' },
+      data: { status: 'Cancelled' },
+    });
+    if (result.count === 0) {
+      respond(response, 409, { message: 'Hanya struk berstatus Pending yang dapat dibatalkan' });
+      return;
+    }
+
+    const updatedReceipt = await prisma.fuelReceipt.findUnique({
+      where: { id: receipt.id },
+      include: fuelRelations,
+    });
+    respond(response, 200, serializeFuelReceipt(updatedReceipt));
     return;
   }
 
