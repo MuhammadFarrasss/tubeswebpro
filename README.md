@@ -31,6 +31,10 @@ Sistem manajemen kendaraan harian berbasis web untuk pengelolaan operasional ken
 | Layer | Teknologi |
 |-------|-----------|
 | **Framework** | React 19 + Vite |
+| **Backend API** | Node.js + Express |
+| **API middleware** | CORS + environment configuration via dotenv |
+| **API documentation** | Swagger UI + OpenAPI 3 |
+| **Backend tests** | Vitest + Supertest |
 | **Routing** | React Router DOM v7 |
 | **UI Library** | Material UI (MUI) v9 |
 | **HTTP Client** | Axios (Dummy API) + Mock data |
@@ -83,7 +87,7 @@ src/
 ## 🚀 Setup & Menjalankan Proyek
 
 ### Prerequisites
-- Node.js >= 18
+- Node.js >= 20.19 or >= 22.12
 - npm >= 9
 
 ### Instalasi
@@ -96,17 +100,24 @@ cd sagara-fe
 # Install dependencies
 npm install
 
+# Salin template environment lokal (jangan commit file .env)
+Copy-Item .env.example .env
+
 # Jalankan development server
 npm run dev
 
-# Di terminal terpisah, jalankan API dummy
+# Di terminal terpisah, jalankan API lokal
 npm run api
+
+# Jalankan test backend
+npm test
 ```
 
 Aplikasi akan berjalan di: **http://localhost:5173**
-Dummy API autentikasi berjalan di **http://localhost:3001/api/auth/login**, dashboard di **http://localhost:3001/api/dashboard**, akun di **http://localhost:3001/api/users**, kendaraan di **http://localhost:3001/api/kendaraans**, laporan kerusakan di **http://localhost:3001/api/kerusakan**, bill perbaikan di **http://localhost:3001/api/bills**, struk bensin di **http://localhost:3001/api/bensin**, dan towing di **http://localhost:3001/api/towing**. Data disimpan di `db.json`.
+API autentikasi berjalan di **http://localhost:3001/api/auth/login**, dashboard di **http://localhost:3001/api/dashboard**, akun di **http://localhost:3001/api/users**, kendaraan di **http://localhost:3001/api/kendaraans**, laporan kerusakan di **http://localhost:3001/api/kerusakan**, bill perbaikan di **http://localhost:3001/api/bills**, struk bensin di **http://localhost:3001/api/bensin**, dan towing di **http://localhost:3001/api/towing**. Data lokal masih disimpan di `db.json`.
 
-Router HTTP ada di `api-server.js`; handler endpoint dipisah ke `api/vehicles.js`, `api/fuel.js`, dan `api/towing.js`. Helper database dan HTTP ada di `api/database.js` serta `api/http.js`.
+Swagger UI tersedia di **http://localhost:3001/api-docs** dan spesifikasi OpenAPI JSON di **http://localhost:3001/api-docs.json**. Health check tersedia di **http://localhost:3001/health**.
+Express server dan middleware ada di `api-server.js`; konfigurasi port/CORS ada di `api/config.js`; handler endpoint dipisah di folder `api/`. Helper database dan HTTP ada di `api/database.js` serta `api/http.js`.
 Endpoint struk bensin: `GET /api/bensin?driver_id=<id>`, `POST /api/bensin`, dan `PATCH /api/bensin/<id>/cancel?driver_id=<id>`. Foto struk menerima JPEG, PNG, atau WebP hingga 1 MB.
 Endpoint towing: `GET /api/towing?driver_id=<id>`, `POST /api/towing`, dan `PATCH /api/towing/<id>/cancel?driver_id=<id>`. Lokasi harus 10–300 karakter dan catatan maksimal 250 karakter.
 Workflow perbaikan: `GET /api/kerusakan` (opsional `driver_id`, `mekanik_id`, `status`), `POST /api/kerusakan`, `PATCH /api/kerusakan/<id>/approve`, dan `PATCH /api/kerusakan/<id>/complete?mekanik_id=<id>`. Laporan Pending dapat dibatalkan dengan `PATCH /api/kerusakan/<id>/cancel?driver_id=<id>`. Bill menggunakan `GET /api/bills` dan `POST /api/bills`.
@@ -114,7 +125,7 @@ Manajemen akun menggunakan `GET /api/users` (opsional `search` dan `role`), `POS
 Login menggunakan `POST /api/auth/login` dengan body `{ "role": "Driver", "username": "budi_driver", "key": "DRV98765" }`. Endpoint mengembalikan profil sesi tanpa key akses. Autentikasi ini hanya untuk demo lokal dan belum menggantikan sistem autentikasi produksi.
 Dashboard admin menggunakan `GET /api/dashboard` yang mengembalikan ringkasan statistik, tren pengajuan enam bulan terakhir, dan lima aktivitas operasional terbaru dari data di `db.json`.
 
-Untuk konfigurasi lain, salin `.env.example` ke `.env` lalu ubah `VITE_API_BASE_URL` atau `VITE_API_TARGET` sesuai kebutuhan.
+Salin `.env.example` ke `.env` untuk konfigurasi lokal. `API_PORT` mengatur port backend, `CORS_ORIGINS` adalah daftar origin frontend yang dipisahkan koma, sedangkan `VITE_API_BASE_URL` dan `VITE_API_TARGET` mengatur koneksi/proxy frontend. File `.env` berisi konfigurasi lokal dan tidak boleh di-commit.
 
 ### Build Production
 

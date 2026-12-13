@@ -1,6 +1,11 @@
-import { createServer } from 'node:http';
+import express from 'express';
+import cors from 'cors';
+import swaggerUi from 'swagger-ui-express';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { config } from './api/config.js';
+import { openApiDocument } from './api/openapi.js';
 import { readDatabase } from './api/database.js';
-import { respond } from './api/http.js';
 import { handleVehicleRequest, vehicleRoute } from './api/vehicles.js';
 import { handleFuelRequest, fuelRoute } from './api/fuel.js';
 import { handleTowingRequest, towingRoute } from './api/towing.js';
@@ -10,7 +15,6 @@ import { handleUserRequest, userRoute } from './api/users.js';
 import { handleAuthRequest, authRoute } from './api/auth.js';
 import { handleDashboardRequest, dashboardRoute } from './api/dashboard.js';
 
-const port = Number(process.env.API_PORT || 3001);
 const routes = [
   { pattern: vehicleRoute, handle: handleVehicleRequest },
   { pattern: fuelRoute, handle: handleFuelRequest },
@@ -22,28 +26,73 @@ const routes = [
   { pattern: dashboardRoute, handle: handleDashboardRequest },
 ];
 
-const server = createServer(async (request, response) => {
+export const app = express();
+
+app.disable('x-powered-by');
+app.use(cors({
+  origin(origin, callback) {
+    callback(null, !origin || config.corsOrigins.includes(origin));
+  },
+}));
+app.use(express.json({ limit: '2mb' }));
+
+app.get('/health', (_request, response) => {
+  response.status(200).json({ status: 'ok' });
+});
+
+app.get('/api-docs.json', (_request, response) => {
+  response.status(200).json(openApiDocument);
+});
+
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openApiDocument));
+
+app.use(async (request, response, next) => {
   try {
-    const url = new URL(request.url, `http://${request.headers.host}`);
+    const url = new URL(request.originalUrl, `http://${request.headers.host || 'localhost'}`);
     const route = routes
       .map((item) => ({ ...item, match: url.pathname.match(item.pattern) }))
       .find((item) => item.match);
 
     if (!route) {
-      respond(response, 404, { message: 'Endpoint tidak ditemukan' });
+      response.status(404).json({ message: 'Endpoint tidak ditemukan' });
       return;
     }
 
     const database = await readDatabase();
     await route.handle(request, response, url, database, route.match);
   } catch (error) {
-    console.error('API error:', error);
-    respond(response, error.status || 500, {
-      message: error.status ? error.message : 'Terjadi kesalahan pada server API',
-    });
+    next(error);
   }
 });
 
-server.listen(port, () => {
-  console.log(`Dummy API berjalan di http://localhost:${port}/api`);
+app.use((error, _request, response, next) => {
+  if (response.headersSent) {
+    next(error);
+    return;
+  }
+
+  const status = Number.isInteger(error.status) && error.status >= 400 && error.status <= 599
+    ? error.status
+    : 500;
+  const message = status === 500
+    ? 'Terjadi kesalahan pada server API'
+    : error.message;
+
+  if (status === 500) {
+    console.error('API error:', error);
+  }
+
+  response.status(status).json({ message });
 });
+
+export function startServer() {
+  return app.listen(config.port, () => {
+    console.log(`API berjalan di http://localhost:${config.port}`);
+    console.log(`Dokumentasi API tersedia di http://localhost:${config.port}/api-docs`);
+  });
+}
+
+const currentFile = process.argv[1] ? resolve(process.argv[1]) : '';
+if (currentFile && fileURLToPath(import.meta.url) === currentFile) {
+  startServer();
+}

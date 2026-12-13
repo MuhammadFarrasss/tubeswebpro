@@ -1,9 +1,18 @@
 export function respond(response, status, data) {
+  if (typeof response.status === 'function' && typeof response.json === 'function') {
+    response.status(status).json(data);
+    return;
+  }
+
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   response.end(JSON.stringify(data));
 }
 
 export async function readObjectBody(request) {
+  if (request.body !== undefined) {
+    return requireObject(request.body);
+  }
+
   let body = '';
   for await (const chunk of request) {
     body += chunk;
@@ -23,11 +32,14 @@ export async function readObjectBody(request) {
     throw error;
   }
 
+  return requireObject(payload);
+}
+
+function requireObject(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     const error = new Error('Body harus berupa object JSON');
     error.status = 400;
     throw error;
   }
-
   return payload;
 }
