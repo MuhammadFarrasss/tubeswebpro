@@ -28,7 +28,7 @@ export default function DriverDashboard() {
     try {
       const [k, kr] = await Promise.all([
         kendaraanService.getAll(),
-        kerusakanService.getByDriver(user.id),
+        kerusakanService.getByDriver(),
       ]);
       const myKendaraan = k.data.find((vehicle) => Number(vehicle.driver_id) === Number(user.id));
       setKendaraan(myKendaraan || null);

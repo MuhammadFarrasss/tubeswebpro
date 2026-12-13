@@ -21,8 +21,8 @@ const routes = [
   { pattern: vehicleRoute, handle: handleVehicleRequest, requiresDatabase: false },
   { pattern: fuelRoute, handle: handleFuelRequest },
   { pattern: towingRoute, handle: handleTowingRequest },
-  { pattern: repairRoute, handle: handleRepairRequest },
-  { pattern: billRoute, handle: handleBillRequest },
+  { pattern: repairRoute, handle: handleRepairRequest, requiresDatabase: false },
+  { pattern: billRoute, handle: handleBillRequest, requiresDatabase: false },
   { pattern: userRoute, handle: handleUserRequest, requiresDatabase: false },
   { pattern: authRoute, handle: handleAuthRequest, requiresDatabase: false },
   { pattern: dashboardRoute, handle: handleDashboardRequest },
@@ -78,6 +78,21 @@ app.use(async (request, response, next) => {
 
     if (request.auth?.role === 'Driver' && request.method === 'GET'
       && /^\/api\/(kerusakan|bensin|towing|kendaraans)$/.test(url.pathname)
+      && !url.searchParams.has('driver_id')) {
+      url.searchParams.set('driver_id', String(request.auth.userId));
+    }
+    if (request.auth?.role === 'Driver'
+      && request.method === 'POST'
+      && url.pathname === '/api/kerusakan') {
+      if (request.body === undefined) {
+        request.body = { driver_id: request.auth.userId };
+      } else if (request.body && typeof request.body === 'object' && !Array.isArray(request.body)) {
+        request.body = { ...request.body, driver_id: request.auth.userId };
+      }
+    }
+    if (request.auth?.role === 'Driver'
+      && request.method === 'PATCH'
+      && /^\/api\/kerusakan\/\d+\/cancel$/.test(url.pathname)
       && !url.searchParams.has('driver_id')) {
       url.searchParams.set('driver_id', String(request.auth.userId));
     }

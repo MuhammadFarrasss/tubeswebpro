@@ -278,9 +278,13 @@ export default function AdminGenerateKey() {
               </Typography>
               <Tooltip title="Salin key">
                 <IconButton
-                  onClick={() => {
-                    navigator.clipboard.writeText(newKey);
-                    toast.info('Key disalin!', { autoClose: 1500 });
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(newKey);
+                      toast.info('Key disalin!', { autoClose: 1500 });
+                    } catch {
+                      toast.error('Gagal menyalin key. Silakan salin secara manual.');
+                    }
                   }}
                   aria-label="Salin key baru"
                 >
