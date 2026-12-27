@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import {
   AppBar, Toolbar, Box, Drawer, IconButton, Typography, Tooltip, useMediaQuery, useTheme,
@@ -9,22 +9,49 @@ import LogoutIcon from '@mui/icons-material/Logout';
 import { toast } from 'react-toastify';
 import AppSidebar from './AppSidebar';
 
-const DRAWER_WIDTH = 256;
+const DRAWER_WIDTH = 248;
 
-export default function AppLayout({ children }) {
+const PAGE_NAMES = {
+  '/admin/dashboard': 'Dashboard',
+  '/admin/kendaraan': 'Kendaraan',
+  '/admin/generate-key': 'Akses & Akun',
+  '/admin/pengajuan-perbaikan': 'Pengajuan Perbaikan',
+  '/admin/laporan-biaya': 'Laporan Biaya',
+  '/driver/dashboard': 'Dashboard',
+  '/driver/report': 'Laporan Kerusakan',
+  '/driver/struk-bensin': 'Struk Bensin',
+  '/driver/towing': 'Permintaan Towing',
+  '/mekanik/dashboard': 'Job Queue',
+};
+
+export default function AppLayout({ children, hideNavigation = false }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const role = user?.role || 'Admin';
+  const currentPage = useMemo(() => {
+    if (PAGE_NAMES[location.pathname]) return PAGE_NAMES[location.pathname];
+    if (location.pathname.startsWith('/mekanik/detailkerusakan')) return 'Detail Kerusakan';
+    return 'Workspace';
+  }, [location.pathname]);
 
   const handleLogout = () => {
     logout();
     toast.info('Logout berhasil');
     navigate(`/${role.toLowerCase()}/login`);
   };
+
+  if (hideNavigation) {
+    return (
+      <Box sx={{ minHeight: '100vh', background: '#0B0612' }}>
+        {children}
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh', background: 'var(--color-bg)' }}>
@@ -34,9 +61,8 @@ export default function AppLayout({ children }) {
           position="fixed"
           elevation={0}
           sx={{
-            background: 'rgba(13,17,23,0.9)',
-            backdropFilter: 'blur(16px)',
-            borderBottom: '1px solid rgba(255,255,255,0.06)',
+            background: '#0D1117',
+            borderBottom: '1px solid #202733',
             zIndex: (t) => t.zIndex.drawer + 1,
           }}
         >
@@ -50,8 +76,8 @@ export default function AppLayout({ children }) {
             >
               <MenuIcon />
             </IconButton>
-            <Typography variant="h6" fontWeight={700} sx={{ flexGrow: 1, color: '#F1F5F9' }}>
-              Sagara Daily Checkup
+            <Typography variant="subtitle1" fontWeight={800} sx={{ flexGrow: 1, color: '#F1F5F9', letterSpacing: '-0.01em' }}>
+              {currentPage}
             </Typography>
             <Tooltip title="Logout">
               <IconButton color="inherit" onClick={handleLogout} aria-label="Logout">
@@ -105,6 +131,43 @@ export default function AppLayout({ children }) {
           pt: isMobile ? '64px' : 0,
         }}
       >
+        {!isMobile && (
+          <Box
+            component="header"
+            sx={{
+              height: 72,
+              px: 3,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              borderBottom: '1px solid #202733',
+              background: '#0D1117',
+              position: 'sticky',
+              top: 0,
+              zIndex: 20,
+            }}
+          >
+            <Box>
+              <Typography sx={{ color: '#64748B', fontSize: '0.68rem', fontFamily: '"IBM Plex Mono", monospace', letterSpacing: '0.09em', textTransform: 'uppercase', mb: 0.25 }}>
+                Sagara / {role}
+              </Typography>
+              <Typography variant="h6" fontWeight={800} sx={{ color: '#F1F5F9', lineHeight: 1.1, letterSpacing: '-0.02em' }}>
+                {currentPage}
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <Box sx={{ px: 1.25, py: 0.55, border: '1px solid #26303D', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                <Box sx={{ width: 7, height: 7, borderRadius: '50%', background: '#3FB950' }} />
+                <Typography sx={{ color: '#94A3B8', fontSize: '0.72rem', fontFamily: '"IBM Plex Mono", monospace' }}>SYSTEM ONLINE</Typography>
+              </Box>
+              <Tooltip title="Logout">
+                <IconButton onClick={handleLogout} aria-label="Logout" sx={{ color: '#98A2B3', border: '1px solid #26303D', borderRadius: '6px' }}>
+                  <LogoutIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            </Box>
+          </Box>
+        )}
         {children}
       </Box>
     </Box>

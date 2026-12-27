@@ -9,27 +9,27 @@
 }
 
 :root {
-  --color-primary: #AA2B1D;
-  --color-primary-light: #D4392A;
-  --color-primary-dark: #7A1F15;
-  --color-secondary: #E84545;
-  --color-bg: #080B14;
-  --color-bg-paper: #0D1117;
-  --color-bg-elevated: #111827;
-  --color-border: rgba(255, 255, 255, 0.06);
-  --color-border-strong: rgba(255, 255, 255, 0.12);
-  --color-text-primary: #F1F5F9;
-  --color-text-secondary: #94A3B8;
-  --color-success: #22C55E;
-  --color-warning: #F59E0B;
-  --color-error: #EF4444;
-  --color-info: #3B82F6;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
-  --shadow-glow: 0 0 40px rgba(170, 43, 29, 0.15);
-  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.4);
+  --color-primary: #C62E22;
+  --color-primary-light: #F16A5D;
+  --color-primary-dark: #8F2119;
+  --color-secondary: #E05A46;
+  --color-bg: #090C10;
+  --color-bg-paper: #11161D;
+  --color-bg-elevated: #171C24;
+  --color-border: #202733;
+  --color-border-strong: #2D3745;
+  --color-text-primary: #F1F3F5;
+  --color-text-secondary: #98A2B3;
+  --color-success: #3FB950;
+  --color-warning: #D9A441;
+  --color-error: #D96A60;
+  --color-info: #7A98B8;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --shadow-glow: none;
+  --shadow-card: 0 8px 20px rgba(0, 0, 0, 0.18);
   --transition-fast: 0.15s ease;
   --transition-normal: 0.25s ease;
   --transition-slow: 0.4s ease;
@@ -113,6 +113,67 @@ body {
 @keyframes blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
+}
+
+@keyframes landingMarquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes landingTitleReveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+.landing-fullscreen {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.landing-title-line {
+  display: block;
+  width: fit-content;
+  margin-inline: auto;
+  clip-path: inset(0 100% 0 0);
+  animation: landingTitleReveal 0.75s steps(13, end) forwards;
+}
+
+.landing-title-line-2 { animation-delay: 0.8s; }
+.landing-title-line-3 { animation-delay: 1.15s; }
+.landing-title-line-4 { animation-delay: 1.9s; }
+
+.landing-title-cursor {
+  display: inline-block;
+  width: 0.09em;
+  height: 0.78em;
+  margin-left: 0.08em;
+  background: #C62E22;
+  vertical-align: -0.02em;
+  animation: blink 0.8s steps(2, start) infinite;
+}
+
+.landing-marquee-track {
+  animation: landingMarquee 24s linear infinite;
+  will-change: transform;
+}
+
+.landing-marquee:hover .landing-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-title-line {
+    clip-path: none;
+    animation: none;
+  }
+
+  .landing-title-cursor {
+    animation: none;
+  }
+
+  .landing-marquee-track {
+    animation: none;
+  }
 }
 
 .animate-fadeInUp  { animation: fadeInUp 0.5s ease both; }

@@ -25,6 +25,8 @@ async function buildStats() {
     totalMekanik,
     kendaraanNormal,
     kendaraanPerbaikan,
+    totalPengajuan,
+    perbaikanSelesai,
     pendingKerusakan,
     billTotal,
   ] = await Promise.all([
@@ -33,6 +35,8 @@ async function buildStats() {
     prisma.user.count({ where: { role: 'Mekanik' } }),
     prisma.vehicle.count({ where: { status: 'Normal' } }),
     prisma.vehicle.count({ where: { status: 'Perbaikan' } }),
+    prisma.repairReport.count(),
+    prisma.repairReport.count({ where: { status: 'Normal' } }),
     prisma.repairReport.count({ where: { status: 'Pending' } }),
     prisma.bill.aggregate({ _sum: { nominal: true } }),
   ]);
@@ -43,6 +47,8 @@ async function buildStats() {
     total_mekanik: totalMekanik,
     kendaraan_normal: kendaraanNormal,
     kendaraan_perbaikan: kendaraanPerbaikan,
+    total_pengajuan: totalPengajuan,
+    perbaikan_selesai: perbaikanSelesai,
     pending_kerusakan: pendingKerusakan,
     total_bill: billTotal._sum.nominal || 0,
   };

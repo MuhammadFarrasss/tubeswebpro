@@ -1,288 +1,147 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { Box, Typography, Card, CardActionArea } from '@mui/material';
+import { Box, Typography, CardActionArea } from '@mui/material';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
-import DirectionsCarIcon from '@mui/icons-material/DirectionsCar';
 import BuildIcon from '@mui/icons-material/Build';
+import LocalShippingIcon from '@mui/icons-material/LocalShipping';
+import heroImage from '../assets/hero.png';
 
 const ROLES = [
-  {
-    key: 'Admin',
-    label: 'Admin',
-    desc: 'System Management',
-    icon: <AdminPanelSettingsIcon sx={{ fontSize: 36 }} />,
-    path: '/admin/login',
-    gradient: 'linear-gradient(135deg, #AA2B1D 0%, #E84545 100%)',
-    shadow: 'rgba(170,43,29,0.3)',
-  },
-  {
-    key: 'Mekanik',
-    label: 'Mekanik',
-    desc: 'Repair & Maintenance',
-    icon: <BuildIcon sx={{ fontSize: 36 }} />,
-    path: '/mekanik/login',
-    gradient: 'linear-gradient(135deg, #D97706 0%, #F59E0B 100%)',
-    shadow: 'rgba(245,158,11,0.3)',
-  },
-  {
-    key: 'Driver',
-    label: 'Driver',
-    desc: 'Vehicle Operations',
-    icon: <DirectionsCarIcon sx={{ fontSize: 36 }} />,
-    path: '/driver/login',
-    gradient: 'linear-gradient(135deg, #1D4ED8 0%, #3B82F6 100%)',
-    shadow: 'rgba(59,130,246,0.3)',
-  },
+  { key: 'Admin', label: 'Admin', desc: 'System Management', icon: <AdminPanelSettingsIcon />, path: '/admin/login' },
+  { key: 'Mekanik', label: 'Mekanik', desc: 'Repair & Maintenance', icon: <BuildIcon />, path: '/mekanik/login' },
+  { key: 'Driver', label: 'Driver', desc: 'Vehicle Operations', icon: <LocalShippingIcon />, path: '/driver/login' },
+];
+
+const MARQUEE_ITEMS = [
+  'PERANCANGAN',
+  'PEMROGRAMAN WEB',
+  'SAGARA DAILY CHECKUP',
+  'FLEET OPERATIONS',
 ];
 
 export default function Landing() {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const fullTitle = 'Kelompok pernah ngobrol tapi dul?';
-  const [typedTitle, setTypedTitle] = useState('');
-
   useEffect(() => {
-    let index = 0;
-    const timer = setInterval(() => {
-      if (index <= fullTitle.length) {
-        setTypedTitle(fullTitle.slice(0, index));
-        index++;
-      } else {
-        clearInterval(timer);
-      }
-    }, 60);
-    return () => clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    if (user) {
-      const map = { Admin: '/admin/dashboard', Driver: '/driver/dashboard', Mekanik: '/mekanik/dashboard' };
-      if (map[user.role]) navigate(map[user.role], { replace: true });
-    }
+    if (!user) return;
+    const map = { Admin: '/admin/dashboard', Driver: '/driver/dashboard', Mekanik: '/mekanik/dashboard' };
+    if (map[user.role]) navigate(map[user.role], { replace: true });
   }, [user, navigate]);
 
   return (
-    <Box
-      component="main"
-      sx={{
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'radial-gradient(ellipse at top, rgba(170,43,29,0.12) 0%, transparent 60%), var(--color-bg)',
-        px: { xs: 2, sm: 4 },
-        py: 6,
-        position: 'relative',
-        overflow: 'hidden',
-      }}
-    >
-      {/* Background decorations */}
+    <Box component="main" className="landing-fullscreen" sx={{
+      position: 'relative',
+      overflow: 'hidden',
+      backgroundColor: '#080D19',
+      backgroundImage: `linear-gradient(90deg, rgba(198,46,34,0.12), transparent 24%, transparent 76%, rgba(198,46,34,0.12)), radial-gradient(ellipse at 50% 38%, rgba(46,57,100,0.58) 0%, rgba(10,14,28,0.82) 48%, #080D19 100%)`,
+    }}>
       <Box
         aria-hidden="true"
         sx={{
-          position: 'absolute',
-          top: -120,
-          left: -120,
-          width: 400,
-          height: 400,
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(170,43,29,0.08) 0%, transparent 70%)',
-          filter: 'blur(60px)',
-          pointerEvents: 'none',
-        }}
-      />
-      <Box
-        aria-hidden="true"
-        sx={{
-          position: 'absolute',
-          bottom: -80,
-          right: -80,
-          width: 300,
-          height: 300,
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(59,130,246,0.06) 0%, transparent 70%)',
-          filter: 'blur(60px)',
-          pointerEvents: 'none',
+          position: 'absolute', inset: 0, opacity: 0.12,
+          backgroundImage: `url(${heroImage})`,
+          backgroundRepeat: 'no-repeat',
+          backgroundPosition: 'center',
+          backgroundSize: 'min(680px, 58vw)',
         }}
       />
 
-      {/* Header */}
-      <Box
-        className="animate-fadeInUp"
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          textAlign: 'center',
-          width: '100%',
-          maxWidth: 1100,
-          mx: 'auto',
-          mb: { xs: 5, sm: 7 },
-        }}
-      >
-        <Box
-          sx={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 1.5,
-            mb: 3,
-            px: 2,
-            py: 1,
-            borderRadius: '99px',
-            background: 'rgba(170,43,29,0.1)',
-            border: '1px solid rgba(170,43,29,0.2)',
-          }}
-        >
-          <DirectionsCarIcon sx={{ color: '#E84545', fontSize: 18 }} aria-hidden="true" />
-          <Typography
-            component="span"
-            sx={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.12em', color: '#E84545', textTransform: 'uppercase' }}
-          >
-            Sagara Daily Checkup
-          </Typography>
+      <Box sx={{ position: 'relative', zIndex: 2, height: '100%', display: 'grid', gridTemplateRows: 'minmax(0, 1fr) 62px' }}>
+        <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', px: { xs: 2, md: 15 } }}>
+          <Box sx={{
+            position: 'absolute', left: { xs: 18, md: 58 }, right: { xs: 18, md: 58 }, top: { xs: 28, md: 42 },
+            height: 1, background: 'rgba(255,255,255,0.10)',
+          }}>
+            <Box sx={{ position: 'absolute', right: 0, top: -3, width: 7, height: 7, background: '#C62E22' }} />
+          </Box>
+
+          <Box component="section" aria-label="Pilih role login" sx={{ width: '100%', maxWidth: 760, textAlign: 'center', py: { xs: 9, md: 6 } }}>
+            <Box sx={{
+              display: 'inline-flex', alignItems: 'center', height: 28, px: 2.25, mb: { xs: 2.5, md: 3.5 },
+              border: '1px solid rgba(255,255,255,0.12)', borderRadius: '99px',
+              background: 'rgba(255,255,255,0.055)', color: '#F16A5D',
+              fontSize: '0.58rem', fontWeight: 800, letterSpacing: '0.28em',
+            }}>
+              SAGARA DAILY CHECKUP
+            </Box>
+
+            <Typography component="h1" sx={{
+              fontFamily: '"Arial Black", "Impact", "Inter", sans-serif',
+              fontSize: { xs: '2.25rem', sm: '3.7rem', md: '4.7rem', lg: '5.35rem' },
+              lineHeight: 0.98, letterSpacing: '-0.04em', fontWeight: 900,
+              color: '#FFFFFF', textTransform: 'uppercase',
+              textShadow: '0 12px 40px rgba(0,0,0,0.35)',
+            }}>
+              <Box component="span" className="landing-title-line landing-title-line-1" aria-hidden="true">Perancangan</Box>
+              <Box component="span" className="landing-title-line landing-title-line-2" aria-hidden="true">dan</Box>
+              <Box component="span" className="landing-title-line landing-title-line-3" aria-hidden="true">Pemrograman</Box>
+              <Box component="span" className="landing-title-line landing-title-line-4" aria-hidden="true">
+                Web
+                <Box component="span" className="landing-title-cursor" />
+              </Box>
+              <Box component="span" sx={{ position: 'absolute', width: 1, height: 1, p: 0, m: -1, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }}>
+                Perancangan dan Pemrograman Web
+              </Box>
+            </Typography>
+
+            <Box sx={{ mt: { xs: 5, md: 7 }, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: { xs: 1, sm: 3 }, maxWidth: 620, mx: 'auto' }}>
+              {ROLES.map((role) => (
+                <Box key={role.key}>
+                  <CardActionArea
+                    onClick={() => navigate(role.path)}
+                    aria-label={`Login sebagai ${role.label}`}
+                    sx={{ borderRadius: '8px', py: 1.4, px: 1, '&:hover': { background: 'rgba(255,255,255,0.035)' } }}
+                  >
+                    <Box sx={{ width: 48, height: 48, mx: 'auto', mb: 0.75, color: '#AAB4C4', display: 'grid', placeItems: 'center' }}>{role.icon}</Box>
+                    <Typography sx={{ color: '#F1F3F5', fontSize: '0.92rem', fontWeight: 800 }}>{role.label}</Typography>
+                    <Typography sx={{ color: '#68758A', fontSize: '0.58rem', textTransform: 'uppercase', letterSpacing: '0.08em', mt: 0.25 }}>{role.desc}</Typography>
+                  </CardActionArea>
+                </Box>
+              ))}
+            </Box>
+          </Box>
         </Box>
 
-        <Typography
-          component="h1"
-          variant="h2"
-          fontWeight={900}
-          className="glow-text"
+        <Box
+          className="landing-marquee"
+          aria-label="Informasi proyek"
           sx={{
-            fontSize: { xs: '1.4rem', sm: '2rem', md: '2.6rem', lg: '2.9rem' },
-            minHeight: { xs: '2.2rem', sm: '3rem', md: '3.6rem' },
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            whiteSpace: { sm: 'nowrap' },
-            lineHeight: 1.1,
-            mb: 2,
+            height: 62,
+            width: '100%',
+            overflow: 'hidden',
+            borderTop: '1px solid rgba(255,255,255,0.10)',
+            background: 'rgba(5,8,16,0.92)',
           }}
         >
-          {typedTitle}
-          <Box
-            component="span"
-            sx={{
-              display: 'inline-block',
-              width: { xs: '2px', sm: '3px' },
-              height: { xs: '1.3rem', sm: '1.9rem', md: '2.4rem' },
-              background: '#E84545',
-              ml: 0.8,
-              animation: 'blink 0.8s infinite',
-              verticalAlign: 'middle',
-              borderRadius: '2px',
-            }}
-          />
-        </Typography>
-        <Typography
-          variant="h6"
-          sx={{ color: 'var(--color-text-secondary)', fontWeight: 400, maxWidth: 480, mx: 'auto' }}
-        >
-          Sistem manajemen kendaraan
-        </Typography>
-      </Box>
-
-      {/* Role cards */}
-      <Box
-
-
-
-        sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: 3, width: '100%', maxWidth: 900, mx: 'auto' }}
-        component="section"
-        aria-label="Pilih role login"
-      >
-        {ROLES.map((role, idx) => (
-          <Box key={role.key} sx={{ width: { xs: '100%', sm: 260, md: 260 }, flexShrink: 0 }}>
-            <Card
-              className="card-hover animate-fadeInUp"
-              sx={{
-                background: 'rgba(13,17,23,0.8)',
-                border: '1px solid rgba(255,255,255,0.07)',
-                borderRadius: 'var(--radius-xl)',
-                backdropFilter: 'blur(20px)',
-                animationDelay: `${idx * 0.1}s`,
-                overflow: 'hidden',
-              }}
-            >
-              <CardActionArea
-                onClick={() => navigate(role.path)}
-                aria-label={`Login sebagai ${role.label}`}
-                sx={{
-                  p: 4,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 2,
-                  '&:hover .role-icon-box': {
-                    transform: 'scale(1.1)',
-                    boxShadow: `0 16px 40px ${role.shadow}`,
-                  },
-                  '&:hover .role-divider': { width: 64 },
-                }}
-              >
-                <Box
-                  className="role-icon-box"
-                  sx={{
-                    width: 72,
-                    height: 72,
-                    borderRadius: '20px',
-                    background: role.gradient,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#fff',
-                    transition: 'transform 0.3s ease, box-shadow 0.3s ease',
-                    boxShadow: `0 8px 24px ${role.shadow}`,
-                  }}
-                  aria-hidden="true"
-                >
-                  {role.icon}
-                </Box>
-
-                <Box textAlign="center">
-                  <Typography variant="h6" fontWeight={700} sx={{ color: '#F1F5F9', mb: 0.5 }}>
-                    {role.label}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#64748B', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-                    {role.desc}
-                  </Typography>
-                </Box>
-
-                <Box
-                  className="role-divider"
-                  sx={{
-                    width: 32,
-                    height: 2,
-                    borderRadius: '99px',
-                    background: role.gradient,
-                    transition: 'width 0.3s ease',
-                  }}
-                  aria-hidden="true"
-                />
-              </CardActionArea>
-            </Card>
+          <Box className="landing-marquee-track" sx={{ display: 'flex', width: 'max-content', height: '62px', alignItems: 'center' }}>
+            {[0, 1].map((copy) => (
+              <Box key={copy} aria-hidden={copy === 1 ? 'true' : undefined} sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                {MARQUEE_ITEMS.map((item, index) => (
+                  <Box key={`${copy}-${item}`} sx={{ display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
+                    <Typography component="span" sx={{
+                      color: index % 2 ? '#D8DEE8' : '#F16A5D',
+                      fontFamily: '"IBM Plex Mono", monospace',
+                      fontSize: '0.68rem',
+                      fontWeight: 800,
+                      letterSpacing: '0.18em',
+                      px: 3,
+                    }}>
+                      {item}
+                    </Typography>
+                    <Box component="span" sx={{ width: 5, height: 5, background: '#C62E22', transform: 'rotate(45deg)', flexShrink: 0 }} />
+                  </Box>
+                ))}
+              </Box>
+            ))}
           </Box>
-        ))}
-      </Box>
-
-      {/* Footer */}
-      <Box mt={8} textAlign="center" component="footer">
-        <Typography variant="caption" sx={{ color: '#334155' }}>
-          © 2025 Sagara Daily Checkup · Kelompok Sagara · Tugas Besar Web Programming
-        </Typography>
+        </Box>
       </Box>
     </Box>
   );
 }
 
-// [Commit 1/15] Konstanta metadata hero branding aplikasi Sagara Daily Checkup
 export const HERO_BRANDING = { appName: 'Sagara Fleet', tagline: 'Sistem Pemeriksaan & Manajemen Armada Harian' };
-
-// [Commit 2/15] Konfigurasi efek transisi hover kartu peran (transform scale & bayangan)
-export const CARD_HOVER_TRANSITION = { transform: 'translateY(-6px)', transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)' };
-
-// [Commit 3/15] Helper path redirect otomatis jika user telah memiliki sesi aktif
+export const CARD_HOVER_TRANSITION = { transform: 'translateY(-2px)', transition: 'all 0.2s ease' };
 export const getRedirectPathByRole = (role) => `/${role.toLowerCase()}/dashboard`;

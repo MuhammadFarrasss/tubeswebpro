@@ -147,6 +147,30 @@ describe('API foundation', () => {
     expect(response.body.paths['/api/auth/login'].post.security).toEqual([]);
   });
 
+  it('returns repair advice from the Groq integration', async () => {
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: 'Periksa ban dan hentikan kendaraan jika ada suara tidak normal.' } }],
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await request(app)
+      .post('/api/ai/repair-advice')
+      .set('Authorization', bearerToken('Driver'))
+      .send({ description: 'Mobil mengeluarkan bunyi saat berbelok dan terasa getaran.' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.advice).toContain('Periksa ban');
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.groq.com/openai/v1/chat/completions',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    vi.unstubAllGlobals();
+  });
+
   it('returns a consistent 404 response for unknown endpoints', async () => {
     const response = await request(app)
       .get('/api/not-found')
@@ -211,7 +235,9 @@ describe('API foundation', () => {
     prismaMock.vehicle.count.mockImplementation(({ where } = {}) => (
       Promise.resolve(!where ? 8 : where.status === 'Normal' ? 6 : 2)
     ));
-    prismaMock.repairReport.count.mockResolvedValue(3);
+    prismaMock.repairReport.count.mockImplementation(({ where } = {}) => (
+      Promise.resolve(where?.status === 'Pending' ? 1 : where?.status === 'Normal' ? 2 : 3)
+    ));
     prismaMock.repairReport.findMany.mockImplementation((query) => (
       Promise.resolve(query.where?.createdAt ? chartReports : activityReports)
     ));
@@ -244,7 +270,9 @@ describe('API foundation', () => {
       total_mekanik: 2,
       kendaraan_normal: 6,
       kendaraan_perbaikan: 2,
-      pending_kerusakan: 3,
+      total_pengajuan: 3,
+      perbaikan_selesai: 2,
+      pending_kerusakan: 1,
       total_bill: 425000,
     });
     expect(response.body.chartData).toHaveLength(6);

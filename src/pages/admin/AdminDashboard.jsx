@@ -1,218 +1,499 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
+import {
+  Avatar, Box, Button, Card, CardActionArea, IconButton, Skeleton, Tooltip, Typography,
+} from '@mui/material';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
+import BoltIcon from '@mui/icons-material/Bolt';
+import BuildIcon from '@mui/icons-material/Build';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import DirectionsCarIcon from '@mui/icons-material/DirectionsCar';
+import KeyIcon from '@mui/icons-material/Key';
+import LogoutIcon from '@mui/icons-material/Logout';
+import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
+import SearchIcon from '@mui/icons-material/Search';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import { useAuth } from '../../contexts/AuthContext';
 import AppLayout from '../../components/AppLayout';
 import { dashboardService } from '../../services/api';
-import { LoadingSkeleton, ErrorState } from '../../components/StateComponents';
-import {
-  Box, Typography, Grid, Card, CardContent, Chip,
-} from '@mui/material';
-import DirectionsCarIcon from '@mui/icons-material/DirectionsCar';
-import PeopleIcon from '@mui/icons-material/People';
-import BuildIcon from '@mui/icons-material/Build';
-import WarningAmberIcon from '@mui/icons-material/WarningAmber';
-import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
-} from 'recharts';
 
-const STAT_CARDS = [
-  { key: 'total_kendaraan',    label: 'Total Kendaraan',     icon: <DirectionsCarIcon />, color: '#3B82F6', bg: 'rgba(59,130,246,0.1)' },
-  { key: 'total_driver',       label: 'Total Driver',        icon: <PeopleIcon />,        color: '#22C55E', bg: 'rgba(34,197,94,0.1)'  },
-  { key: 'total_mekanik',      label: 'Total Mekanik',       icon: <BuildIcon />,         color: '#F59E0B', bg: 'rgba(245,158,11,0.1)' },
-  { key: 'kendaraan_perbaikan',label: 'Dalam Perbaikan',     icon: <BuildIcon />,         color: '#EF4444', bg: 'rgba(239,68,68,0.1)'  },
-  { key: 'pending_kerusakan',  label: 'Pengajuan Pending',   icon: <WarningAmberIcon />,  color: '#F59E0B', bg: 'rgba(245,158,11,0.1)' },
+const DASHBOARD_NAV = [
+  { label: 'Dashboard', path: '/admin/dashboard' },
+  { label: 'Generate Key', path: '/admin/generate-key' },
+  { label: 'Kendaraan', path: '/admin/kendaraan' },
+  { label: 'Pengajuan', path: '/admin/pengajuan-perbaikan' },
+  { label: 'Laporan Biaya', path: '/admin/laporan-biaya' },
 ];
 
+const STAT_CARDS = [
+  {
+    key: 'total_pengajuan',
+    label: 'Total Pengajuan',
+    description: 'Pengajuan perbaikan masuk',
+    icon: <SearchIcon />,
+    color: '#48D8F4',
+    glow: 'rgba(25,190,255,0.12)',
+  },
+  {
+    key: 'perbaikan_selesai',
+    label: 'Perbaikan Selesai',
+    description: 'Kendaraan selesai diperbaiki',
+    icon: <CheckCircleIcon />,
+    color: '#55E6B0',
+    glow: 'rgba(31,214,155,0.12)',
+  },
+  {
+    key: 'pending_kerusakan',
+    label: 'Pending Review',
+    description: 'Menunggu persetujuan',
+    icon: <WarningAmberIcon />,
+    color: '#FFB85C',
+    glow: 'rgba(255,166,43,0.13)',
+  },
+  {
+    key: 'total_bill',
+    label: 'Total Biaya',
+    description: 'Rupiah biaya tercatat',
+    icon: <ReceiptLongIcon />,
+    color: '#FF858C',
+    glow: 'rgba(255,87,105,0.11)',
+    format: (value) => new Intl.NumberFormat('en', {
+      notation: 'compact',
+      maximumFractionDigits: 0,
+    }).format(Number(value) || 0),
+  },
+];
+
+const QUICK_ACTIONS = [
+  {
+    label: 'Review Pengajuan',
+    description: 'Tinjau laporan kerusakan terbaru',
+    path: '/admin/pengajuan-perbaikan',
+    icon: <BuildIcon />,
+    primary: true,
+  },
+  {
+    label: 'Tambah Kendaraan',
+    description: 'Kelola data armada',
+    path: '/admin/kendaraan',
+    icon: <DirectionsCarIcon />,
+  },
+  {
+    label: 'Generate Key',
+    description: 'Buat akses untuk anggota baru',
+    path: '/admin/generate-key',
+    icon: <KeyIcon />,
+  },
+];
+
+const panelSx = {
+  border: '1px solid rgba(255,110,137,0.13)',
+  borderRadius: '18px',
+  background: 'linear-gradient(145deg, rgba(17,19,37,0.96), rgba(15,13,28,0.96))',
+  color: '#F6F1F7',
+};
+
+function DashboardHeader({ user, onLogout }) {
+  const navigate = useNavigate();
+
+  return (
+    <Box component="header" sx={{ maxWidth: 1180, mx: 'auto', pt: { xs: 1.5, md: 2 }, px: { xs: 1.5, sm: 2 } }}>
+      <Box sx={{
+        minHeight: 54,
+        px: { xs: 1.25, sm: 2 },
+        py: { xs: 1, md: 0 },
+        display: 'flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 1,
+        border: '1px solid rgba(255,117,146,0.15)',
+        borderRadius: '999px',
+        background: 'rgba(31,23,45,0.88)',
+        backdropFilter: 'blur(14px)',
+      }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: { xs: '1 1 auto', md: '0 0 auto' }, minWidth: 0 }}>
+          <Box sx={{
+            width: 34,
+            height: 34,
+            borderRadius: '11px',
+            border: '1px solid rgba(255,91,117,0.22)',
+            display: 'grid',
+            placeItems: 'center',
+            color: '#56B8FF',
+            fontSize: '0.68rem',
+            fontWeight: 900,
+            fontStyle: 'italic',
+          }}>
+            STU
+          </Box>
+          <Typography noWrap sx={{ color: '#F8F3FA', fontSize: '1rem', fontWeight: 750 }}>
+            Sagara Daily Checkup
+          </Typography>
+        </Box>
+
+        <Box component="nav" aria-label="Navigasi admin" sx={{
+          order: { xs: 3, md: 0 },
+          flex: { xs: '1 0 100%', md: '1 1 auto' },
+          display: 'flex',
+          justifyContent: { xs: 'flex-start', md: 'center' },
+          gap: 0.35,
+          overflowX: 'auto',
+          scrollbarWidth: 'none',
+          '&::-webkit-scrollbar': { display: 'none' },
+        }}>
+          {DASHBOARD_NAV.map((item, index) => (
+            <Button
+              key={item.path}
+              onClick={() => navigate(item.path)}
+              aria-current={index === 0 ? 'page' : undefined}
+              sx={{
+                flexShrink: 0,
+                minWidth: 0,
+                px: { xs: 1.15, sm: 1.5 },
+                py: 0.75,
+                borderRadius: '999px',
+                color: index === 0 ? '#FFFFFF' : '#C9C0D0',
+                background: index === 0 ? 'linear-gradient(100deg,#A6204A,#6D1636)' : 'transparent',
+                fontSize: '0.88rem',
+                fontWeight: index === 0 ? 750 : 550,
+                '&:hover': { background: index === 0 ? '#8D1C40' : 'rgba(255,255,255,0.06)' },
+              }}
+            >
+              {item.label}
+            </Button>
+          ))}
+        </Box>
+
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, ml: { xs: 'auto', md: 0 }, flexShrink: 0 }}>
+          <Avatar sx={{
+            width: 30,
+            height: 30,
+            border: '1px solid rgba(255,255,255,0.25)',
+            bgcolor: '#34334A',
+            color: '#F7E9F0',
+            fontSize: '0.78rem',
+            fontWeight: 800,
+          }}>
+            {user?.username?.slice(0, 2)?.toUpperCase() || 'AD'}
+          </Avatar>
+          <Box sx={{ display: { xs: 'none', sm: 'block' }, minWidth: 0 }}>
+            <Typography noWrap sx={{ maxWidth: 120, color: '#F7F1F8', fontSize: '0.85rem', fontWeight: 700 }}>
+              {user?.username || 'Admin'}
+            </Typography>
+            <Typography sx={{ color: '#E57891', fontSize: '0.76rem', lineHeight: 1 }}>Online</Typography>
+          </Box>
+          <Tooltip title="Logout">
+            <IconButton onClick={onLogout} aria-label="Logout" size="small" sx={{ color: '#C8BED0' }}>
+              <LogoutIcon sx={{ fontSize: 17 }} />
+            </IconButton>
+          </Tooltip>
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
+function StatCard({ stat, value, loading }) {
+  return (
+    <Card sx={{
+      ...panelSx,
+      minHeight: 214,
+      overflow: 'hidden',
+      background: `radial-gradient(ellipse at 100% 0%, ${stat.glow}, transparent 56%), linear-gradient(145deg, rgba(17,19,37,0.98), rgba(15,13,28,0.96))`,
+    }}>
+      <Box sx={{ p: 2.25, height: '100%', display: 'flex', flexDirection: 'column' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+          <Box sx={{
+            width: 42,
+            height: 42,
+            borderRadius: '12px',
+            display: 'grid',
+            placeItems: 'center',
+            color: stat.color,
+            background: stat.glow,
+          }}>
+            {stat.icon}
+          </Box>
+          <Box sx={{ px: 0.9, py: 0.35, borderRadius: '999px', color: '#36DEA4', background: 'rgba(19,196,129,0.12)', fontSize: '0.78rem', fontWeight: 700 }}>
+            ↗ Live
+          </Box>
+        </Box>
+        {loading ? (
+          <Skeleton width="45%" height={42} sx={{ bgcolor: 'rgba(255,255,255,0.08)' }} />
+        ) : (
+          <Typography sx={{
+            color: stat.color,
+            fontSize: { xs: '2.15rem', md: '2.55rem' },
+            fontWeight: 900,
+            lineHeight: 1.05,
+            letterSpacing: '-0.04em',
+            textShadow: `0 0 23px ${stat.glow}`,
+          }}>
+            {stat.format ? stat.format(value) : Number(value) || 0}
+          </Typography>
+        )}
+        <Typography sx={{ mt: 'auto', pt: 1.1, color: '#F7F3F8', fontSize: '0.94rem', fontWeight: 750 }}>
+          {stat.label}
+        </Typography>
+        <Typography sx={{ mt: 0.4, color: '#9B96A6', fontSize: '0.88rem' }}>
+          {stat.description}
+        </Typography>
+      </Box>
+    </Card>
+  );
+}
+
 export default function AdminDashboard() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [stats, setStats] = useState(null);
-  const [chartData, setChartData] = useState([]);
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const fetchData = async () => {
-    setLoading(true);
-    setError('');
+  const loadData = async () => {
     try {
       const { data } = await dashboardService.getOverview();
       setStats(data.stats);
-      setChartData(data.chartData);
       setActivities(data.activities);
-    } catch (e) {
+    } catch {
       setError('Gagal memuat data dashboard');
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { fetchData(); }, []);
+  const fetchData = () => {
+    setLoading(true);
+    setError('');
+    void loadData();
+  };
+
+  useEffect(() => { void loadData(); }, []);
+
+  const handleLogout = () => {
+    logout();
+    toast.info('Logout berhasil');
+    navigate('/admin/login');
+  };
 
   return (
-    <AppLayout>
-      <Box component="section" className="content-area" aria-label="Admin Dashboard">
-        {/* Page header */}
-        <Box mb={4}>
-          <Typography component="h1" variant="h4" fontWeight={800} sx={{ color: '#F1F5F9', mb: 0.5 }}>
-            Dashboard Admin
-          </Typography>
-          <Typography variant="body2" sx={{ color: 'var(--color-text-secondary)' }}>
-            Selamat datang! Berikut ringkasan aktivitas sistem.
-          </Typography>
-        </Box>
+    <AppLayout hideNavigation>
+      <Box component="main" sx={{
+        minHeight: '100vh',
+        overflow: 'hidden',
+        background: 'radial-gradient(ellipse at 100% 0%, rgba(119,17,48,0.32), transparent 34%), radial-gradient(ellipse at 0% 100%, rgba(64,22,93,0.17), transparent 38%), #0B0612',
+      }}>
+        <DashboardHeader user={user} onLogout={handleLogout} />
+        <Box sx={{ maxWidth: 1180, mx: 'auto', px: { xs: 1.5, sm: 2 }, pt: 1.5, pb: 4 }}>
+          <Box sx={{
+            ...panelSx,
+            minHeight: 250,
+            px: { xs: 2.25, sm: 3.5 },
+            py: { xs: 2.5, sm: 3.25 },
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 2,
+            background: 'radial-gradient(ellipse at 90% 30%, rgba(213,48,85,0.16), transparent 44%), linear-gradient(120deg, rgba(34,22,43,0.98), rgba(19,22,39,0.98))',
+          }}>
+            <Box sx={{ minWidth: 0, flex: '1 1 420px' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+                <Box sx={{ px: 1.05, py: 0.45, border: '1px solid rgba(34,220,145,0.2)', borderRadius: '999px', color: '#E6FFF4', fontSize: '0.78rem', background: 'rgba(15,189,118,0.1)' }}>
+                  <Box component="span" sx={{ color: '#20D890', mr: 0.55 }}>●</Box>
+                  New
+                </Box>
+                <Typography sx={{ color: '#FF687B', fontSize: '0.9rem', fontWeight: 650 }}>
+                  Dashboard Update&nbsp; ›
+                </Typography>
+              </Box>
+              <Typography component="h1" sx={{
+                color: '#FFF7FA',
+                fontSize: { xs: '2.7rem', sm: '3.4rem', md: '3.85rem' },
+                lineHeight: 1.08,
+                fontWeight: 900,
+                letterSpacing: '-0.055em',
+              }}>
+                Dashboard <Box component="span" sx={{ color: '#FF7C87' }}>Admin</Box>
+              </Typography>
+              <Typography sx={{ mt: 1.5, color: '#AAA3B3', fontSize: { xs: '1rem', sm: '1.1rem' } }}>
+                Kelola semua aktivitas dan pengajuan perbaikan dengan mudah dan efisien.
+              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.25, mt: 2.25, flexWrap: 'wrap' }}>
+                <Typography sx={{ color: '#AAA3B3', fontSize: '0.84rem' }}>
+                  <Box component="span" sx={{ color: '#15D18D', mr: 0.65 }}>●</Box>
+                  System Active
+                </Typography>
+                <Box sx={{ width: '1px', height: 14, bgcolor: 'rgba(255,255,255,0.15)' }} />
+                <Typography sx={{ color: '#FF7282', fontSize: '0.84rem' }}>
+                  <BoltIcon sx={{ fontSize: 15, verticalAlign: 'middle', mr: 0.45 }} />
+                  Real-time Updates
+                </Typography>
+              </Box>
+            </Box>
+            <Button
+              onClick={() => navigate('/admin/pengajuan-perbaikan')}
+              startIcon={<SearchIcon />}
+              endIcon={<ArrowForwardIcon />}
+              sx={{
+                flexShrink: 0,
+                minHeight: 48,
+                px: 2.1,
+                color: '#FFF',
+                fontSize: '0.9rem',
+                fontWeight: 750,
+                borderRadius: '13px',
+                background: 'linear-gradient(100deg,#F14654,#FF4D51)',
+                boxShadow: '0 10px 24px rgba(245,55,76,0.2)',
+                '&:hover': { background: 'linear-gradient(100deg,#D9394B,#E84149)' },
+              }}
+            >
+              Lihat Pengajuan Perbaikan
+            </Button>
+          </Box>
 
-        {loading && <LoadingSkeleton rows={4} height={80} />}
-        {error && <ErrorState message={error} onRetry={fetchData} />}
+          <Box component="section" aria-label="Statistik dashboard" sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' },
+            gap: 1.75,
+            mt: 5,
+          }}>
+            {STAT_CARDS.map((stat) => (
+              <StatCard
+                key={stat.key}
+                stat={stat}
+                value={stats?.[stat.key]}
+                loading={loading}
+              />
+            ))}
+          </Box>
 
-        {!loading && !error && stats && (
-          <>
-            {/* Stats Grid */}
-            <Grid container spacing={3} mb={4} component="section" aria-label="Statistik sistem">
-              {STAT_CARDS.map((s) => (
-                <Grid item xs={12} sm={6} md={4} lg={2.4} key={s.key}>
-                  <Card
-                    className="card-hover"
+          {error && (
+            <Box role="alert" sx={{
+              mt: 2,
+              px: 2,
+              py: 1.5,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 2,
+              border: '1px solid rgba(255,117,146,0.2)',
+              borderRadius: '12px',
+              background: 'rgba(255,80,105,0.06)',
+            }}>
+              <Typography sx={{ color: '#FF9AA5', fontSize: '0.8rem' }}>{error}</Typography>
+              <Button onClick={fetchData} size="small" sx={{ color: '#FF9AA5' }}>Coba lagi</Button>
+            </Box>
+          )}
+
+          <Box sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 2fr) minmax(280px, 1fr)' },
+            gap: 2,
+            mt: 5,
+          }}>
+            <Card component="section" aria-label="Aktivitas terbaru" sx={{ ...panelSx, p: { xs: 2, sm: 2.5 } }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2.5, gap: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2 }}>
+                  <Box sx={{ width: 34, height: 34, display: 'grid', placeItems: 'center', border: '1px solid rgba(255,105,126,0.24)', borderRadius: '11px', color: '#FF858D' }}>
+                    <AssessmentOutlinedIcon sx={{ fontSize: 18 }} />
+                  </Box>
+                  <Box>
+                    <Typography sx={{ color: '#F8F3FA', fontSize: '1.2rem', fontWeight: 800 }}>Aktivitas Terkini</Typography>
+                    <Typography sx={{ color: '#9A94A3', fontSize: '0.82rem' }}>Update terbaru dari sistem</Typography>
+                  </Box>
+                </Box>
+                <Box sx={{ px: 1.05, py: 0.5, borderRadius: '999px', color: '#43E6AA', bgcolor: 'rgba(25,195,132,0.1)', fontSize: '0.78rem', fontWeight: 700 }}>
+                  ●&nbsp; Live
+                </Box>
+              </Box>
+
+              {loading ? (
+                <Box sx={{ display: 'grid', gap: 1 }}>
+                  {[0, 1, 2].map((item) => (
+                    <Skeleton key={item} height={56} sx={{ transform: 'none', bgcolor: 'rgba(255,255,255,0.045)', borderRadius: '13px' }} />
+                  ))}
+                </Box>
+              ) : activities.length ? (
+                <Box component="ul" sx={{ display: 'grid', gap: 1, p: 0, m: 0, listStyle: 'none' }}>
+                  {activities.map((activity) => (
+                    <Box component="li" key={activity.id} sx={{
+                      minHeight: 58,
+                      px: 1.35,
+                      py: 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1.25,
+                      border: '1px solid rgba(255,255,255,0.045)',
+                      borderRadius: '13px',
+                      background: 'rgba(255,255,255,0.025)',
+                    }}>
+                      <Box sx={{ width: 10, height: 10, flexShrink: 0, borderRadius: '50%', bgcolor: activity.type === 'kerusakan' ? '#358EFF' : '#24D49A', boxShadow: '0 0 14px currentColor' }} />
+                      <Box sx={{ minWidth: 0, flex: 1 }}>
+                        <Typography sx={{ color: '#F4EFF6', fontSize: '0.92rem', fontWeight: 650, lineHeight: 1.5 }}>
+                          {activity.message}
+                        </Typography>
+                        <Typography sx={{ mt: 0.25, color: '#8F8999', fontSize: '0.8rem' }}>
+                          {activity.time}
+                        </Typography>
+                      </Box>
+                      <ArrowForwardIcon sx={{ color: '#827A8B', fontSize: 16 }} />
+                    </Box>
+                  ))}
+                </Box>
+              ) : (
+                <Box role="status" sx={{ py: 4, textAlign: 'center', color: '#9A94A3', fontSize: '0.88rem' }}>
+                  Belum ada aktivitas terbaru.
+                </Box>
+              )}
+            </Card>
+
+            <Card component="section" aria-label="Aksi cepat" sx={{ ...panelSx, p: { xs: 2, sm: 2.5 } }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mb: 2.5 }}>
+                <Box sx={{ width: 34, height: 34, display: 'grid', placeItems: 'center', border: '1px solid rgba(255,105,126,0.24)', borderRadius: '11px', color: '#FF858D' }}>
+                  <BoltIcon sx={{ fontSize: 18 }} />
+                </Box>
+                <Box>
+                  <Typography sx={{ color: '#F8F3FA', fontSize: '1.2rem', fontWeight: 800 }}>Quick Actions</Typography>
+                  <Typography sx={{ color: '#9A94A3', fontSize: '0.82rem' }}>Akses cepat ke fitur utama</Typography>
+                </Box>
+              </Box>
+              <Box sx={{ display: 'grid', gap: 1 }}>
+                {QUICK_ACTIONS.map((action) => (
+                  <CardActionArea
+                    key={action.path}
+                    onClick={() => navigate(action.path)}
                     sx={{
-                      background: 'var(--color-bg-paper)',
-                      border: '1px solid var(--color-border)',
-                      borderRadius: 'var(--radius-lg)',
+                      px: 1.3,
+                      py: 1.15,
+                      display: 'flex',
+                      justifyContent: 'flex-start',
+                      gap: 1.1,
+                      borderRadius: '13px',
+                      background: action.primary ? 'linear-gradient(100deg,#F14654,#FF4D51)' : 'rgba(255,255,255,0.035)',
+                      border: action.primary ? '1px solid transparent' : '1px solid rgba(255,255,255,0.06)',
+                      '&:hover': { background: action.primary ? 'linear-gradient(100deg,#D9394B,#E84149)' : 'rgba(255,255,255,0.07)' },
                     }}
                   >
-                    <CardContent sx={{ p: 2.5 }}>
-                      <Box display="flex" justifyContent="space-between" alignItems="flex-start">
-                        <Box>
-                          <Typography variant="caption" sx={{ color: 'var(--color-text-secondary)', mb: 0.5, display: 'block' }}>
-                            {s.label}
-                          </Typography>
-                          <Typography variant="h4" fontWeight={800} sx={{ color: '#F1F5F9' }}>
-                            {stats[s.key] ?? 0}
-                          </Typography>
-                        </Box>
-                        <Box
-                          sx={{
-                            width: 44,
-                            height: 44,
-                            borderRadius: '12px',
-                            background: s.bg,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: s.color,
-                            flexShrink: 0,
-                          }}
-                          aria-hidden="true"
-                        >
-                          {s.icon}
-                        </Box>
-                      </Box>
-                    </CardContent>
-                  </Card>
-                </Grid>
-              ))}
-
-              {/* Total Bill (rupiah) */}
-              <Grid item xs={12} sm={6} md={4} lg={2.4}>
-                <Card className="card-hover" sx={{ background: 'var(--color-bg-paper)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}>
-                  <CardContent sx={{ p: 2.5 }}>
-                    <Box display="flex" justifyContent="space-between" alignItems="flex-start">
-                      <Box>
-                        <Typography variant="caption" sx={{ color: 'var(--color-text-secondary)', mb: 0.5, display: 'block' }}>
-                          Total Biaya
-                        </Typography>
-                        <Typography variant="h6" fontWeight={800} sx={{ color: '#F1F5F9' }}>
-                          {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(stats.total_bill ?? 0)}
-                        </Typography>
-                      </Box>
-                      <Box sx={{ width: 44, height: 44, borderRadius: '12px', background: 'rgba(34,197,94,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#22C55E', flexShrink: 0 }} aria-hidden="true">
-                        <AttachMoneyIcon />
-                      </Box>
+                    <Box sx={{ width: 34, height: 34, flexShrink: 0, display: 'grid', placeItems: 'center', borderRadius: '10px', color: '#FFF', background: action.primary ? 'rgba(255,255,255,0.18)' : 'rgba(255,117,146,0.12)' }}>
+                      {action.icon}
                     </Box>
-                  </CardContent>
-                </Card>
-              </Grid>
-            </Grid>
-
-            {/* Chart + Activities */}
-            <Grid container spacing={3}>
-              {/* Bar Chart */}
-              <Grid item xs={12} lg={8}>
-                <Card sx={{ background: 'var(--color-bg-paper)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', p: 3 }}>
-                  <Typography variant="h6" fontWeight={700} sx={{ color: '#F1F5F9', mb: 3 }}>
-                    Statistik Pengajuan Perbaikan
-                  </Typography>
-                  <Box sx={{ height: 280 }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={chartData} aria-label="Chart statistik pengajuan perbaikan per bulan">
-                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                        <XAxis dataKey="bulan" tick={{ fill: '#64748B', fontSize: 12 }} axisLine={false} tickLine={false} />
-                        <YAxis tick={{ fill: '#64748B', fontSize: 12 }} axisLine={false} tickLine={false} />
-                        <Tooltip
-                          contentStyle={{ background: '#111827', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '10px', color: '#F1F5F9' }}
-                        />
-                        <Legend wrapperStyle={{ color: '#94A3B8', fontSize: 12 }} />
-                        <Bar dataKey="pengajuan" name="Pengajuan" fill="#AA2B1D" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="selesai" name="Selesai" fill="#22C55E" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </Box>
-                </Card>
-              </Grid>
-
-              {/* Recent Activities */}
-              <Grid item xs={12} lg={4}>
-                <Card sx={{ background: 'var(--color-bg-paper)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)', p: 3, height: '100%' }}>
-                  <Typography variant="h6" fontWeight={700} sx={{ color: '#F1F5F9', mb: 3 }}>
-                    Aktivitas Terbaru
-                  </Typography>
-                  <Box
-                    component="ul"
-                    aria-label="Aktivitas terbaru"
-                    sx={{ listStyle: 'none', p: 0, m: 0, display: 'flex', flexDirection: 'column', gap: 2 }}
-                  >
-                    {activities.map((act) => (
-                      <Box
-                        component="li"
-                        key={act.id}
-                        sx={{
-                          display: 'flex',
-                          gap: 1.5,
-                          alignItems: 'flex-start',
-                          pb: 2,
-                          borderBottom: '1px solid var(--color-border)',
-                          '&:last-child': { borderBottom: 'none', pb: 0 },
-                        }}
-                      >
-                        <Box
-                          sx={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: '10px',
-                            background: 'rgba(170,43,29,0.1)',
-                            border: '1px solid rgba(170,43,29,0.2)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                            fontSize: '1rem',
-                          }}
-                          aria-hidden="true"
-                        >
-                          {act.type === 'kerusakan' ? '🔧' : act.type === 'bill' ? '🧾' : act.type === 'bensin' ? '⛽' : '🚗'}
-                        </Box>
-                        <Box>
-                          <Typography variant="caption" sx={{ color: 'var(--color-text-primary)', display: 'block', lineHeight: 1.4 }}>
-                            {act.message}
-                          </Typography>
-                          <Typography variant="caption" sx={{ color: '#475569', fontSize: '0.7rem' }}>
-                            {act.time}
-                          </Typography>
-                        </Box>
-                      </Box>
-                    ))}
-                  </Box>
-                </Card>
-              </Grid>
-            </Grid>
-          </>
-        )}
+                    <Box sx={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
+                      <Typography sx={{ color: '#FFF', fontSize: '0.92rem', fontWeight: 750 }}>{action.label}</Typography>
+                      <Typography sx={{ mt: 0.2, color: action.primary ? 'rgba(255,255,255,0.78)' : '#9A94A3', fontSize: '0.8rem' }}>
+                        {action.description}
+                      </Typography>
+                    </Box>
+                    <ArrowForwardIcon sx={{ color: '#FFF', fontSize: 16 }} />
+                  </CardActionArea>
+                ))}
+              </Box>
+            </Card>
+          </Box>
+        </Box>
       </Box>
     </AppLayout>
   );
