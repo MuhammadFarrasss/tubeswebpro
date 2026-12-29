@@ -3,18 +3,20 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import AppLayout from '../../components/AppLayout';
-import { kerusakanService, billService } from '../../services/api';
+import MekanikShell from '../../components/MekanikShell';
+import { aiService, kerusakanService, billService } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { LoadingSkeleton, ErrorState } from '../../components/StateComponents';
 import {
   Box, Typography, Button, Card, CardContent, Chip, TextField,
-  Dialog, DialogTitle, DialogContent, DialogActions, Divider,
-  InputAdornment, Grid,
+  Dialog, DialogTitle, DialogContent, DialogActions,
+  InputAdornment, Grid, CircularProgress,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ReceiptIcon from '@mui/icons-material/Receipt';
 import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
 import BuildIcon from '@mui/icons-material/Build';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { toast } from 'react-toastify';
 
 const STATUS_COLORS = { Pending: 'warning', Perbaikan: 'error', Normal: 'success' };
@@ -40,6 +42,8 @@ export default function MekanikDetailKerusakan() {
   const [formErrors, setFormErrors] = useState({});
   const [billForm, setBillForm]   = useState({ deskripsi: '', nominal: '' });
   const [refreshKey, setRefreshKey] = useState(0);
+  const [aiAdvice, setAiAdvice] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -84,9 +88,39 @@ export default function MekanikDetailKerusakan() {
     finally { setSubmitting(false); }
   };
 
+  const handleGetAiAnalysis = async () => {
+    if (!kerusakan) return;
+    const kendala = Array.isArray(kerusakan.kendala)
+      ? kerusakan.kendala
+          .map((item) => `${item.name}${item.description ? `: ${item.description}` : ''}`)
+          .join('; ')
+      : '';
+    const description = [
+      kerusakan.catatan?.trim(),
+      kendala ? `Daftar kendala: ${kendala}` : '',
+    ].filter(Boolean).join('\n');
+
+    if (description.length < 10) {
+      toast.error('Informasi kerusakan belum cukup untuk dianalisis');
+      return;
+    }
+
+    setAiLoading(true);
+    setAiAdvice('');
+    try {
+      const { data } = await aiService.getRepairAdvice(description);
+      setAiAdvice(data.advice);
+    } catch (err) {
+      toast.error(err.message || 'Analisis AI tidak tersedia');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
   return (
-    <AppLayout>
-      <Box component="section" className="content-area" aria-label="Detail Kerusakan">
+    <AppLayout hideNavigation>
+      <MekanikShell activePath="/mekanik/dashboard">
+      <Box component="section" aria-label="Detail Kerusakan">
         {/* Back button */}
         <Button
           startIcon={<ArrowBackIcon />}
@@ -159,6 +193,29 @@ export default function MekanikDetailKerusakan() {
                       <Box sx={{ p: 2, background: 'rgba(255,255,255,0.02)', border: '1px solid var(--color-border)', borderRadius: '10px' }}>
                         <Typography variant="body2" sx={{ color: '#94A3B8', lineHeight: 1.7 }}>{kerusakan.catatan}</Typography>
                       </Box>
+                    </Box>
+
+                    <Box mt={2.5}>
+                      <Button
+                        variant="outlined"
+                        startIcon={aiLoading ? <CircularProgress size={16} /> : <AutoAwesomeIcon />}
+                        onClick={handleGetAiAnalysis}
+                        disabled={aiLoading}
+                        sx={{ borderColor: 'rgba(168,85,247,0.45)', color: '#C4B5FD', '&:hover': { borderColor: '#A855F7', background: 'rgba(168,85,247,0.08)' } }}
+                      >
+                        {aiLoading ? 'Menganalisis...' : 'Analisis Kerusakan dengan AI'}
+                      </Button>
+                      {aiAdvice && (
+                        <Box role="status" sx={{ mt: 1.5, p: 2, borderRadius: '10px', background: 'rgba(168,85,247,0.07)', border: '1px solid rgba(168,85,247,0.22)' }}>
+                          <Typography variant="caption" sx={{ color: '#C4B5FD', fontWeight: 700, display: 'block', mb: 0.5 }}>
+                            Analisis Awal AI
+                          </Typography>
+                          <Typography variant="body2" sx={{ color: '#DDD6FE', lineHeight: 1.7 }}>{aiAdvice}</Typography>
+                          <Typography variant="caption" sx={{ color: '#A78BFA', display: 'block', mt: 1 }}>
+                            Gunakan sebagai referensi; mekanik tetap melakukan pengecekan dan keputusan teknis.
+                          </Typography>
+                        </Box>
+                      )}
                     </Box>
                   </CardContent>
                 </Card>
@@ -252,6 +309,7 @@ export default function MekanikDetailKerusakan() {
           </Box>
         </Dialog>
       </Box>
+      </MekanikShell>
     </AppLayout>
   );
 }

@@ -1,5 +1,7 @@
 import React from 'react';
 import { Box, Skeleton } from '@mui/material';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import InventoryOutlinedIcon from '@mui/icons-material/InventoryOutlined';
 
 export function LoadingSkeleton({ rows = 5, height = 60 }) {
   return (
@@ -66,11 +68,10 @@ export function ErrorState({ message = 'Terjadi kesalahan. Silakan coba lagi.', 
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          fontSize: '1.8rem',
         }}
         aria-hidden="true"
       >
-        ⚠️
+          <WarningAmberIcon sx={{ color: '#D96A60', fontSize: 28 }} />
       </Box>
       <Box textAlign="center">
         <Box sx={{ color: 'var(--color-text-primary)', fontWeight: 600, mb: 0.5 }}>
@@ -101,7 +102,7 @@ export function ErrorState({ message = 'Terjadi kesalahan. Silakan coba lagi.', 
   );
 }
 
-export function EmptyState({ message = 'Belum ada data', icon = '📋' }) {
+export function EmptyState({ message = 'Belum ada data' }) {
   return (
     <Box
       display="flex"
@@ -112,7 +113,9 @@ export function EmptyState({ message = 'Belum ada data', icon = '📋' }) {
       gap={2}
       role="status"
     >
-      <Box sx={{ fontSize: '3rem' }} aria-hidden="true">{icon}</Box>
+      <Box sx={{ width: 56, height: 56, border: '1px solid #202733', borderRadius: '6px', display: 'grid', placeItems: 'center', background: '#11161D' }} aria-hidden="true">
+        <InventoryOutlinedIcon sx={{ color: '#738096', fontSize: 28 }} />
+      </Box>
       <Box sx={{ color: 'var(--color-text-secondary)', fontSize: '0.9rem' }}>
         {message}
       </Box>
@@ -127,4 +130,4 @@ export const SKELETON_BG_COLOR = 'rgba(255,255,255,0.05)';
 export const DEFAULT_ERROR_FALLBACK_TEXT = 'Terjadi kesalahan saat memuat data. Silakan coba lagi.';
 
 // [Commit 7/15] Default icon dan teks representatif untuk kondisi daftar data kosong
-export const DEFAULT_EMPTY_STATE_CONFIG = { icon: '📭', message: 'Belum ada data yang tersedia' };
+export const DEFAULT_EMPTY_STATE_CONFIG = { message: 'Belum ada data yang tersedia' };

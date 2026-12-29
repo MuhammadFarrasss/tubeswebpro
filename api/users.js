@@ -1,7 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from './prisma.js';
 import { readObjectBody, respond } from './http.js';
-import { serializeUser } from './serializers.js';
 
 export const userRoute = /^\/api\/users(?:\/(\d+))?$/;
 
@@ -14,6 +13,16 @@ const USER_REFERENCE_COUNTS = {
   mechanicReports: true,
   bills: true,
 };
+
+function serializeUser(user) {
+  return {
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    gambar: user.gambar,
+    created_at: user.createdAt.toISOString(),
+  };
+}
 
 async function findDuplicateKey(key, currentId = null) {
   const users = await prisma.user.findMany({
@@ -49,7 +58,6 @@ async function validateUser(payload, currentId = null) {
     select: { id: true },
   });
   if (duplicateUsername) return { error: 'Username sudah digunakan' };
-
   if (key && await findDuplicateKey(key, currentId)) {
     return { error: 'Key sudah digunakan' };
   }
@@ -65,7 +73,7 @@ async function hasReferences(userId) {
   return Object.values(user?._count || {}).some((count) => count > 0);
 }
 
-export async function handleUserRequest(request, response, url, match) {
+export async function handleUserRequest(request, response, url, _database, match) {
   const [, id] = match;
 
   if (request.method === 'GET' && !id) {
@@ -131,26 +139,22 @@ export async function handleUserRequest(request, response, url, match) {
       return;
     }
 
-    const data = {
-      username: result.values.username,
-      role: result.values.role,
-      ...(result.values.key ? { passwordHash: await bcrypt.hash(result.values.key, 12) } : {}),
-    };
     const updatedUser = await prisma.user.update({
       where: { id: currentUser.id },
-      data,
+      data: {
+        username: result.values.username,
+        role: result.values.role,
+        ...(result.values.key ? { passwordHash: await bcrypt.hash(result.values.key, 12) } : {}),
+      },
     });
     respond(response, 200, serializeUser(updatedUser));
     return;
   }
 
   if (request.method === 'DELETE') {
-    if (currentUser.role === 'Admin') {
-      const adminCount = await prisma.user.count({ where: { role: 'Admin' } });
-      if (adminCount === 1) {
-        respond(response, 409, { message: 'Admin terakhir tidak dapat dihapus' });
-        return;
-      }
+    if (currentUser.role === 'Admin' && await prisma.user.count({ where: { role: 'Admin' } }) === 1) {
+      respond(response, 409, { message: 'Admin terakhir tidak dapat dihapus' });
+      return;
     }
     if (await hasReferences(currentUser.id)) {
       respond(response, 409, { message: 'User tidak dapat dihapus karena masih terhubung dengan data operasional' });

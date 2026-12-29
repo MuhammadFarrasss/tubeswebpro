@@ -101,6 +101,7 @@ export function authorizeApiRequest(request, response, next) {
     const isAiAdvice = path === '/api/ai/repair-advice' && method === 'POST';
     const isRepairList = path === '/api/kerusakan' && method === 'GET';
     const isRepairCompletion = /^\/api\/kerusakan\/\d+\/complete$/.test(path) && method === 'PATCH';
+    const isBillList = path === '/api/bills' && method === 'GET';
     const isBillCreation = path === '/api/bills' && method === 'POST';
 
     if (isAiAdvice) {
@@ -108,7 +109,7 @@ export function authorizeApiRequest(request, response, next) {
       return;
     }
 
-    if (isRepairList || isRepairCompletion) {
+    if (isRepairList || isRepairCompletion || isBillList) {
       const mechanicId = query.mekanik_id ?? payload.mekanik_id;
       if (mechanicId !== undefined && Number(mechanicId) !== userId) {
         response.status(403).json({ message: 'Tidak dapat mengakses tugas mekanik lain' });

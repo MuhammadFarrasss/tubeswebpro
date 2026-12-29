@@ -32,7 +32,7 @@ export async function handleAiRequest(request, response) {
       },
       signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
-        model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+        model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
         messages: [
           {
             role: 'system',
@@ -51,7 +51,28 @@ export async function handleAiRequest(request, response) {
   }
 
   if (!upstream.ok) {
-    const error = new Error('Layanan AI gagal memproses permintaan');
+    let providerMessage = '';
+    try {
+      const errBody = await upstream.json();
+      if (typeof errBody?.error?.message === 'string') {
+        providerMessage = errBody.error.message.trim();
+      }
+    } catch {
+      // Ignore non-JSON error bodies
+    }
+
+    console.error(`[AI] Groq API error ${upstream.status}: ${providerMessage || upstream.statusText}`);
+
+    let userMessage = `Layanan AI gagal memproses permintaan (HTTP ${upstream.status})`;
+    if (upstream.status === 401) {
+      userMessage = 'GROQ_API_KEY tidak valid atau kedaluwarsa (HTTP 401). Periksa .env lalu restart server API.';
+    } else if (upstream.status === 429) {
+      userMessage = 'Batas permintaan/kuota Groq AI tercapai (HTTP 429). Coba lagi beberapa saat.';
+    } else if (upstream.status === 400 || upstream.status === 404) {
+      userMessage = `Model atau permintaan Groq AI tidak valid (HTTP ${upstream.status}). Periksa GROQ_MODEL di .env.`;
+    }
+
+    const error = new Error(userMessage);
     error.status = 502;
     throw error;
   }
