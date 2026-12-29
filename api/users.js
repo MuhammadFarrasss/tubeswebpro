@@ -1,11 +1,41 @@
+import bcrypt from 'bcryptjs';
+import { prisma } from './prisma.js';
 import { readObjectBody, respond } from './http.js';
-import { writeDatabase } from './database.js';
 
 export const userRoute = /^\/api\/users(?:\/(\d+))?$/;
 
 const ROLES = ['Admin', 'Driver', 'Mekanik'];
+const USER_REFERENCE_COUNTS = {
+  vehicles: true,
+  fuelReceipts: true,
+  towing: true,
+  driverReports: true,
+  mechanicReports: true,
+  bills: true,
+};
 
-function validateUser(payload, database, currentId = null) {
+function serializeUser(user) {
+  return {
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    gambar: user.gambar,
+    created_at: user.createdAt.toISOString(),
+  };
+}
+
+async function findDuplicateKey(key, currentId = null) {
+  const users = await prisma.user.findMany({
+    where: currentId === null ? {} : { id: { not: currentId } },
+    select: { passwordHash: true },
+  });
+  for (const user of users) {
+    if (await bcrypt.compare(key, user.passwordHash)) return true;
+  }
+  return false;
+}
+
+async function validateUser(payload, currentId = null) {
   const username = typeof payload.username === 'string' ? payload.username.trim() : '';
   const role = payload.role;
   const key = typeof payload.key === 'string' ? payload.key.trim().toUpperCase() : '';
@@ -16,109 +46,122 @@ function validateUser(payload, database, currentId = null) {
   if (!ROLES.includes(role)) {
     return { error: 'Role harus Admin, Driver, atau Mekanik' };
   }
-  if (!/^[A-Z0-9]{8}$/.test(key)) {
+  if ((currentId === null || key) && !/^[A-Z0-9]{8}$/.test(key)) {
     return { error: 'Key harus terdiri dari 8 karakter alfanumerik' };
   }
 
-  const duplicateUsername = database.users.some((user) => (
-    user.id !== currentId && user.username.toLowerCase() === username.toLowerCase()
-  ));
+  const duplicateUsername = await prisma.user.findFirst({
+    where: {
+      username: { equals: username, mode: 'insensitive' },
+      ...(currentId === null ? {} : { id: { not: currentId } }),
+    },
+    select: { id: true },
+  });
   if (duplicateUsername) return { error: 'Username sudah digunakan' };
-
-  const duplicateKey = database.users.some((user) => user.id !== currentId && user.key === key);
-  if (duplicateKey) return { error: 'Key sudah digunakan' };
+  if (key && await findDuplicateKey(key, currentId)) {
+    return { error: 'Key sudah digunakan' };
+  }
 
   return { values: { username, role, key } };
 }
 
-function hasReferences(database, userId) {
-  return database.kendaraans.some((vehicle) => vehicle.driver_id === userId)
-    || database.bensin.some((receipt) => receipt.driver_id === userId)
-    || database.towing.some((request) => request.driver_id === userId)
-    || database.kerusakans.some((report) => (
-      report.driver_id === userId || report.mekanik_id === userId
-    ))
-    || database.bills.some((bill) => bill.mekanik_id === userId);
+async function hasReferences(userId) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { _count: { select: USER_REFERENCE_COUNTS } },
+  });
+  return Object.values(user?._count || {}).some((count) => count > 0);
 }
 
-export async function handleUserRequest(request, response, url, database, match) {
+export async function handleUserRequest(request, response, url, _database, match) {
   const [, id] = match;
 
   if (request.method === 'GET' && !id) {
-    const query = (url.searchParams.get('search') || '').toLocaleLowerCase();
+    const query = (url.searchParams.get('search') || '').trim();
     const role = url.searchParams.get('role');
     if (role && role !== 'all' && !ROLES.includes(role)) {
       respond(response, 400, { message: 'Role tidak valid' });
       return;
     }
 
-    const users = database.users.filter((user) => (
-      user.username.toLocaleLowerCase().includes(query)
-      && (!role || role === 'all' || user.role === role)
-    ));
-    respond(response, 200, users);
+    const users = await prisma.user.findMany({
+      where: {
+        ...(query ? { username: { contains: query, mode: 'insensitive' } } : {}),
+        ...(!role || role === 'all' ? {} : { role }),
+      },
+      orderBy: { id: 'asc' },
+    });
+    respond(response, 200, users.map(serializeUser));
     return;
   }
 
   if (request.method === 'POST' && !id) {
     const payload = await readObjectBody(request);
-    const result = validateUser(payload, database);
+    const result = await validateUser(payload);
     if (result.error) {
       respond(response, 400, { message: result.error });
       return;
     }
 
-    const user = {
-      id: Math.max(0, ...database.users.map((item) => item.id)) + 1,
-      ...result.values,
-      gambar: null,
-      created_at: new Date().toISOString(),
-    };
-    database.users.push(user);
-    await writeDatabase(database);
-    respond(response, 201, user);
+    const user = await prisma.user.create({
+      data: {
+        username: result.values.username,
+        role: result.values.role,
+        passwordHash: await bcrypt.hash(result.values.key, 12),
+      },
+    });
+    respond(response, 201, serializeUser(user));
     return;
   }
 
-  const index = database.users.findIndex((user) => user.id === Number(id));
-  if (index === -1) {
+  if (!id) {
+    respond(response, 405, { message: 'Method tidak diizinkan' });
+    return;
+  }
+
+  const userId = Number(id);
+  const currentUser = await prisma.user.findUnique({ where: { id: userId } });
+  if (!currentUser) {
     respond(response, 404, { message: 'User tidak ditemukan' });
     return;
   }
 
   if (request.method === 'PUT') {
     const payload = await readObjectBody(request);
-    const result = validateUser(payload, database, database.users[index].id);
+    const result = await validateUser(payload, currentUser.id);
     if (result.error) {
       respond(response, 400, { message: result.error });
       return;
     }
 
-    const currentUser = database.users[index];
-    if (currentUser.role !== result.values.role && hasReferences(database, currentUser.id)) {
+    if (currentUser.role !== result.values.role && await hasReferences(currentUser.id)) {
       respond(response, 409, { message: 'Role tidak dapat diubah karena user masih terhubung dengan data operasional' });
       return;
     }
 
-    database.users[index] = { ...currentUser, ...result.values };
-    await writeDatabase(database);
-    respond(response, 200, database.users[index]);
+    const updatedUser = await prisma.user.update({
+      where: { id: currentUser.id },
+      data: {
+        username: result.values.username,
+        role: result.values.role,
+        ...(result.values.key ? { passwordHash: await bcrypt.hash(result.values.key, 12) } : {}),
+      },
+    });
+    respond(response, 200, serializeUser(updatedUser));
     return;
   }
 
   if (request.method === 'DELETE') {
-    const user = database.users[index];
-    if (user.role === 'Admin' && database.users.filter((item) => item.role === 'Admin').length === 1) {
+    if (currentUser.role === 'Admin' && await prisma.user.count({ where: { role: 'Admin' } }) === 1) {
       respond(response, 409, { message: 'Admin terakhir tidak dapat dihapus' });
       return;
     }
-    if (hasReferences(database, user.id)) {
+    if (await hasReferences(currentUser.id)) {
       respond(response, 409, { message: 'User tidak dapat dihapus karena masih terhubung dengan data operasional' });
       return;
     }
 
-    database.users.splice(index, 1);
-    await writeDatabase(database);
+    await prisma.user.delete({ where: { id: currentUser.id } });
     respond(response, 200, { message: 'User berhasil dihapus' });
     return;
   }

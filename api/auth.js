@@ -1,27 +1,37 @@
 import { readObjectBody, respond } from './http.js';
+import { createAccessToken } from './auth-token.js';
+import { loginDto, parseDto } from './dto.js';
+import { prisma } from './prisma.js';
+import bcrypt from 'bcryptjs';
 
 export const authRoute = /^\/api\/auth\/login$/;
 
-export async function handleAuthRequest(request, response, _url, database) {
+export async function handleAuthRequest(request, response) {
   if (request.method !== 'POST') {
     respond(response, 405, { message: 'Method tidak diizinkan' });
     return;
   }
 
-  const payload = await readObjectBody(request);
-  const username = typeof payload.username === 'string' ? payload.username.trim() : '';
-  const key = typeof payload.key === 'string' ? payload.key.trim().toUpperCase() : '';
-  const user = database.users.find((item) => (
-    item.username.toLowerCase() === username.toLowerCase()
-      && item.key === key
-      && item.role === payload.role
-  ));
+  const payload = parseDto(loginDto, await readObjectBody(request));
+  const user = await prisma.user.findFirst({
+    where: { username: { equals: payload.username, mode: 'insensitive' } },
+  });
 
-  if (!user) {
+  if (!user || user.role !== payload.role || !await bcrypt.compare(payload.key, user.passwordHash)) {
     respond(response, 401, { message: 'Username, key, atau role salah' });
     return;
   }
 
-  const { id, role, gambar, created_at } = user;
-  respond(response, 200, { id, username: user.username, role, gambar, created_at });
+  const { id, role, gambar, createdAt } = user;
+  const accessToken = createAccessToken(user);
+  respond(response, 200, {
+    id,
+    username: user.username,
+    role,
+    gambar,
+    created_at: createdAt.toISOString(),
+    accessToken,
+    tokenType: 'Bearer',
+    expiresIn: 3600,
+  });
 }

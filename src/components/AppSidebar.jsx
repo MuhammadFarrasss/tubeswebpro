@@ -18,7 +18,7 @@ const navConfig = {
   Admin: [
     { label: 'Dashboard', path: '/admin/dashboard', icon: <DashboardIcon /> },
     { label: 'Kendaraan', path: '/admin/kendaraan', icon: <DirectionsCarIcon /> },
-    { label: 'Generate Key', path: '/admin/generate-key', icon: <KeyIcon /> },
+    { label: 'Akses & Akun', path: '/admin/generate-key', icon: <KeyIcon /> },
     { label: 'Pengajuan Perbaikan', path: '/admin/pengajuan-perbaikan', icon: <BuildIcon /> },
     { label: 'Laporan Biaya', path: '/admin/laporan-biaya', icon: <ReceiptIcon /> },
   ],
@@ -26,24 +26,17 @@ const navConfig = {
     { label: 'Dashboard', path: '/driver/dashboard', icon: <DashboardIcon /> },
     { label: 'Laporan Kerusakan', path: '/driver/report', icon: <ReportIcon /> },
     { label: 'Struk Bensin', path: '/driver/struk-bensin', icon: <LocalGasStationIcon /> },
-    { label: 'Request Towing', path: '/driver/towing', icon: <TireRepairIcon /> },
+    { label: 'Permintaan Towing', path: '/driver/towing', icon: <TireRepairIcon /> },
   ],
   Mekanik: [
-    { label: 'Dashboard', path: '/mekanik/dashboard', icon: <DashboardIcon /> },
+    { label: 'Job Queue', path: '/mekanik/dashboard', icon: <DashboardIcon /> },
   ],
-};
-
-const roleColors = {
-  Admin: { bg: 'rgba(170,43,29,0.15)', text: '#FF6B6B', border: 'rgba(170,43,29,0.4)' },
-  Driver: { bg: 'rgba(59,130,246,0.15)', text: '#60A5FA', border: 'rgba(59,130,246,0.4)' },
-  Mekanik: { bg: 'rgba(245,158,11,0.15)', text: '#FCD34D', border: 'rgba(245,158,11,0.4)' },
 };
 
 export default function AppSidebar({ user, role, onNavigate, onLogout }) {
   const navigate = useNavigate();
   const location = useLocation();
   const nav = navConfig[role] || [];
-  const colors = roleColors[role] || roleColors.Admin;
 
   const navigateTo = (path) => {
     navigate(path);
@@ -51,167 +44,89 @@ export default function AppSidebar({ user, role, onNavigate, onLogout }) {
   };
 
   return (
-    <Box
-      sx={{
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        background: 'linear-gradient(180deg, #0D1117 0%, #080B14 100%)',
-        borderRight: '1px solid rgba(255,255,255,0.06)',
-      }}
-    >
-      <Box sx={{ p: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <Box
-          sx={{
-            width: 38,
-            height: 38,
-            borderRadius: '10px',
-            background: 'linear-gradient(135deg, #AA2B1D, #E84545)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-          }}
-          aria-hidden="true"
-        >
-          <DirectionsCarIcon sx={{ color: '#fff', fontSize: 20 }} />
+    <Box sx={{
+      height: '100%',
+      display: 'flex',
+      flexDirection: 'column',
+      background: '#0D1117',
+      borderRight: '1px solid #202733',
+    }}>
+      <Box sx={{ height: 72, px: 2.5, display: 'flex', alignItems: 'center', borderBottom: '1px solid #202733' }}>
+        <Box sx={{ width: 36, height: 36, borderRadius: '6px', background: '#C62E22', display: 'grid', placeItems: 'center', mr: 1.25 }}>
+          <DirectionsCarIcon sx={{ color: '#FFFFFF', fontSize: 20 }} />
         </Box>
         <Box>
-          <Typography variant="subtitle1" fontWeight={700} sx={{ color: '#F1F5F9', lineHeight: 1.2 }}>
-            Sagara
+          <Typography sx={{ color: '#F1F5F9', fontSize: '0.92rem', fontWeight: 850, lineHeight: 1.05, letterSpacing: '0.08em' }}>
+            SAGARA
           </Typography>
-          <Typography variant="caption" sx={{ color: '#64748B', letterSpacing: '0.05em' }}>
-            Daily Checkup
+          <Typography sx={{ color: '#64748B', fontSize: '0.58rem', fontFamily: '"IBM Plex Mono", monospace', letterSpacing: '0.14em', mt: 0.5 }}>
+            FLEET OPS
           </Typography>
         </Box>
       </Box>
 
-      <Divider sx={{ borderColor: 'rgba(255,255,255,0.06)' }} />
-
-      <Box sx={{ px: 2, py: 2 }}>
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1.5,
-            p: 1.5,
-            borderRadius: '12px',
-            background: 'rgba(255,255,255,0.03)',
-            border: '1px solid rgba(255,255,255,0.06)',
-          }}
-        >
-          <Avatar
-            sx={{
-              width: 36,
-              height: 36,
-              background: `linear-gradient(135deg, ${colors.text}, #fff)`,
-              fontSize: '0.85rem',
-              fontWeight: 700,
-              color: '#0D1117',
-            }}
-          >
+      <Box sx={{ px: 2, pt: 2, pb: 1.5 }}>
+        <Typography sx={{ px: 0.75, mb: 1, color: '#536173', fontSize: '0.62rem', fontWeight: 800, letterSpacing: '0.12em' }}>
+          WORKSPACE
+        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, p: 1, border: '1px solid #202733', borderRadius: '6px', background: '#11161D' }}>
+          <Avatar sx={{ width: 34, height: 34, borderRadius: '5px', background: '#C62E22', fontSize: '0.78rem', fontWeight: 800, color: '#FFFFFF' }}>
             {user?.username?.[0]?.toUpperCase() || 'U'}
           </Avatar>
-          <Box overflow="hidden">
-            <Typography variant="body2" fontWeight={600} noWrap sx={{ color: 'var(--color-text-primary)' }}>
-              {user?.username || 'User'}
-            </Typography>
-            <Box
-              component="span"
-              sx={{
-                fontSize: '0.65rem',
-                fontWeight: 700,
-                px: 1,
-                py: 0.25,
-                borderRadius: '99px',
-                background: colors.bg,
-                color: colors.text,
-                border: `1px solid ${colors.border}`,
-                letterSpacing: '0.05em',
-              }}
-            >
-              {role}
-            </Box>
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Typography noWrap sx={{ color: '#E5E7EB', fontSize: '0.78rem', fontWeight: 700 }}>{user?.username || 'User'}</Typography>
+            <Typography sx={{ color: '#7F8A99', fontSize: '0.64rem', fontFamily: '"IBM Plex Mono", monospace', mt: 0.15 }}>{role?.toUpperCase()}</Typography>
           </Box>
+          <Box sx={{ width: 6, height: 6, borderRadius: '50%', background: '#3FB950', mr: 0.25 }} />
         </Box>
       </Box>
 
-      <List component="nav" aria-label="Main navigation" sx={{ px: 1.5, flex: 1 }}>
+      <Divider sx={{ borderColor: '#202733', mx: 2, my: 0.5 }} />
+
+      <List component="nav" aria-label="Main navigation" sx={{ px: 1.5, pt: 1, flex: 1 }}>
         {nav.map((item) => {
           const isActive = location.pathname === item.path;
           return (
-            <ListItem key={item.path} disablePadding sx={{ mb: 0.5 }}>
+            <ListItem key={item.path} disablePadding sx={{ mb: 0.35 }}>
               <ListItemButton
                 onClick={() => navigateTo(item.path)}
                 aria-current={isActive ? 'page' : undefined}
                 sx={{
-                  borderRadius: '10px',
-                  py: 1.2,
-                  px: 1.5,
-                  background: isActive ? 'rgba(170,43,29,0.15)' : 'transparent',
-                  border: isActive ? '1px solid rgba(170,43,29,0.3)' : '1px solid transparent',
-                  '&:hover': {
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                  },
-                  transition: 'all 0.2s ease',
+                  borderRadius: '5px',
+                  minHeight: 44,
+                  px: 1.25,
+                  border: '1px solid transparent',
+                  borderLeft: isActive ? '3px solid #C62E22' : '3px solid transparent',
+                  background: isActive ? 'rgba(198,46,34,0.10)' : 'transparent',
+                  '&:hover': { background: '#171C24', borderColor: '#293240' },
                 }}
               >
-                <ListItemIcon
-                  sx={{
-                    minWidth: 36,
-                    color: isActive ? '#FF6B6B' : '#64748B',
-                    transition: 'color 0.2s',
-                  }}
-                >
+                <ListItemIcon sx={{ minWidth: 34, color: isActive ? '#F16A5D' : '#738096' }}>
                   {item.icon}
                 </ListItemIcon>
                 <ListItemText
                   primary={item.label}
                   primaryTypographyProps={{
-                    fontSize: '0.875rem',
-                    fontWeight: isActive ? 600 : 400,
-                    color: isActive ? '#F1F5F9' : '#94A3B8',
+                    fontSize: '0.78rem',
+                    fontWeight: isActive ? 800 : 550,
+                    color: isActive ? '#F1F5F9' : '#99A4B4',
                   }}
                 />
-                {isActive && (
-                  <Box
-                    sx={{
-                      width: 4,
-                      height: 20,
-                      borderRadius: '2px',
-                      background: 'linear-gradient(180deg, #AA2B1D, #E84545)',
-                    }}
-                    aria-hidden="true"
-                  />
-                )}
               </ListItemButton>
             </ListItem>
           );
         })}
       </List>
 
-      <Divider sx={{ borderColor: 'rgba(255,255,255,0.06)' }} />
-
-      <Box sx={{ p: 2 }}>
+      <Divider sx={{ borderColor: '#202733', mx: 2 }} />
+      <Box sx={{ p: 1.5 }}>
         <ListItemButton
           onClick={onLogout}
-          sx={{
-            borderRadius: '10px',
-            py: 1.2,
-            px: 1.5,
-            color: '#EF4444',
-            '&:hover': { background: 'rgba(239,68,68,0.08)' },
-          }}
+          sx={{ borderRadius: '5px', minHeight: 42, px: 1.25, color: '#D77A70', '&:hover': { background: 'rgba(198,46,34,0.08)' } }}
           aria-label="Logout dari aplikasi"
         >
-          <ListItemIcon sx={{ minWidth: 36, color: '#EF4444' }}>
-            <LogoutIcon />
-          </ListItemIcon>
-          <ListItemText
-            primary="Logout"
-            primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: 600, color: '#EF4444' }}
-          />
+          <ListItemIcon sx={{ minWidth: 34, color: '#D77A70' }}><LogoutIcon /></ListItemIcon>
+          <ListItemText primary="Logout" primaryTypographyProps={{ fontSize: '0.78rem', fontWeight: 700, color: '#D77A70' }} />
         </ListItemButton>
       </Box>
     </Box>

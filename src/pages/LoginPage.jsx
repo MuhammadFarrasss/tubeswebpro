@@ -12,22 +12,22 @@ import LoginCard from './LoginCard';
 const roleConfig = {
   Admin: {
     icon: <AdminPanelSettingsIcon sx={{ fontSize: 28 }} />,
-    gradient: 'linear-gradient(135deg, #AA2B1D, #E84545)',
-    shadow: 'rgba(170,43,29,0.4)',
+    gradient: '#C62E22',
+    shadow: 'rgba(198,46,34,0.12)',
     dashboardPath: '/admin/dashboard',
     hint: 'Demo: username = admin_sagara, key = ADM12345',
   },
   Driver: {
     icon: <DirectionsCarIcon sx={{ fontSize: 28 }} />,
-    gradient: 'linear-gradient(135deg, #1D4ED8, #3B82F6)',
-    shadow: 'rgba(59,130,246,0.4)',
+    gradient: '#3D668D',
+    shadow: 'rgba(61,102,141,0.12)',
     dashboardPath: '/driver/dashboard',
     hint: 'Demo: username = budi_driver, key = DRV98765',
   },
   Mekanik: {
     icon: <BuildIcon sx={{ fontSize: 28 }} />,
-    gradient: 'linear-gradient(135deg, #D97706, #F59E0B)',
-    shadow: 'rgba(245,158,11,0.4)',
+    gradient: '#A87528',
+    shadow: 'rgba(168,117,40,0.12)',
     dashboardPath: '/mekanik/dashboard',
     hint: 'Demo: username = rizki_mekanik, key = MEK22222',
   },
@@ -107,7 +107,7 @@ export default function LoginPage({ role }) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: `radial-gradient(ellipse at 30% 20%, ${config.shadow.replace('0.4', '0.08')} 0%, transparent 60%), var(--color-bg)`,
+        background: '#090C10',
         px: { xs: 2, sm: 4 },
         py: 4,
       }}

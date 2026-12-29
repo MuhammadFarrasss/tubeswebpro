@@ -28,10 +28,9 @@ export default function LoginCard({
       sx={{
         width: '100%',
         maxWidth: 440,
-        background: 'rgba(13,17,23,0.9)',
-        backdropFilter: 'blur(24px)',
-        border: '1px solid rgba(255,255,255,0.08)',
-        borderRadius: 'var(--radius-xl)',
+        background: '#11161D',
+        border: '1px solid #202733',
+        borderRadius: '8px',
         p: { xs: 3, sm: 4 },
         position: 'relative',
         overflow: 'hidden',

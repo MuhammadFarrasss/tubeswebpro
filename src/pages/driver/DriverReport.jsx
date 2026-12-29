@@ -1,15 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import AppLayout from '../../components/AppLayout';
-import { kerusakanService, kendaraanService } from '../../services/api';
+import DriverShell from '../../components/DriverShell';
+import { aiService, kerusakanService, kendaraanService } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { LoadingSkeleton, ErrorState, EmptyState } from '../../components/StateComponents';
 import {
-  Box, Typography, Button, TextField, Card, CardContent, Chip, Grid,
-  Dialog, DialogTitle, DialogContent, DialogActions, IconButton,
+  Box, Typography, Button, TextField, Card, CardContent, Chip,
+  Dialog, DialogTitle, DialogContent, DialogActions, IconButton, CircularProgress,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import CancelIcon from '@mui/icons-material/Cancel';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { toast } from 'react-toastify';
 
 function validateReport(form) {
@@ -33,13 +35,15 @@ export default function DriverReport() {
   const [form, setForm]             = useState({ catatan: '', kendala: [] });
   const [newKendala, setNewKendala] = useState({ name: '', description: '' });
   const [kendalaError, setKendalaError] = useState('');
+  const [aiAdvice, setAiAdvice] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
 
   const fetchData = async () => {
     setLoading(true); setError('');
     try {
       const [k, kr] = await Promise.all([
         kendaraanService.getAll(),
-        kerusakanService.getByDriver(user.id),
+        kerusakanService.getByDriver(),
       ]);
       setKendaraan(k.data.find((vehicle) => Number(vehicle.driver_id) === Number(user.id)) || null);
       setKerusakans(kr.data);
@@ -68,7 +72,6 @@ export default function DriverReport() {
       await kerusakanService.create({
         ...form,
         kendaraan_id: kendaraan.id,
-        driver_id: user.id,
       });
       toast.success('Laporan berhasil dikirim!');
       setFormOpen(false);
@@ -81,21 +84,69 @@ export default function DriverReport() {
   const handleCancel = async (id) => {
     if (!window.confirm('Batalkan pengajuan ini?')) return;
     try {
-      await kerusakanService.cancel(id, user.id);
+      await kerusakanService.cancel(id);
       toast.success('Pengajuan dibatalkan');
       fetchData();
     } catch (err) { toast.error(err.message || 'Gagal membatalkan laporan'); }
   };
 
+  const handleGetAiAdvice = async () => {
+    const description = form.catatan.trim();
+    if (description.length < 10) {
+      toast.error('Tuliskan catatan kerusakan minimal 10 karakter');
+      return;
+    }
+    setAiLoading(true);
+    setAiAdvice('');
+    try {
+      const { data } = await aiService.getRepairAdvice(description);
+      setAiAdvice(data.advice);
+    } catch (err) {
+      toast.error(err.message || 'Saran AI tidak tersedia');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
   return (
-    <AppLayout>
-      <Box component="section" className="content-area" aria-label="Laporan Kerusakan Driver">
-        <Box display="flex" justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} flexDirection={{ xs: 'column', sm: 'row' }} gap={2} mb={4}>
+    <AppLayout hideNavigation>
+      <DriverShell activePath="/driver/report">
+      <Box component="section" aria-label="Laporan Kerusakan Driver">
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: { xs: 'stretch', sm: 'center' },
+            flexDirection: { xs: 'column', sm: 'row' },
+            gap: 2,
+            mb: 3.5,
+          }}
+        >
           <Box>
-            <Typography component="h1" variant="h4" fontWeight={800} sx={{ color: '#F1F5F9', mb: 0.5 }}>Laporan Kerusakan</Typography>
-            <Typography variant="body2" sx={{ color: 'var(--color-text-secondary)' }}>Ajukan laporan kerusakan kendaraan Anda</Typography>
+            <Typography component="h1" sx={{ color: '#F8F3FA', fontSize: { xs: '1.65rem', sm: '2rem' }, fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 1.15, mb: 0.6 }}>
+              Laporan Kerusakan
+            </Typography>
+            <Typography variant="body2" sx={{ color: '#A99FB4' }}>
+              Ajukan laporan kerusakan kendaraan Anda
+            </Typography>
           </Box>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => { setFormOpen(true); setFormErrors({}); setForm({ catatan: '', kendala: [] }); }} disabled={!kendaraan || loading} aria-label="Buat laporan kerusakan baru" sx={{ background: 'linear-gradient(135deg,#AA2B1D,#E84545)', flexShrink: 0 }}>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => { setFormOpen(true); setFormErrors({}); setForm({ catatan: '', kendala: [] }); }}
+            disabled={!kendaraan || loading}
+            aria-label="Buat laporan kerusakan baru"
+            sx={{
+              minHeight: 44,
+              px: 2.5,
+              borderRadius: '10px',
+              background: 'linear-gradient(100deg, #E8555A, #D13948)',
+              boxShadow: '0 8px 20px rgba(209,57,72,0.24)',
+              flexShrink: 0,
+              alignSelf: { xs: 'flex-start', sm: 'auto' },
+              '&:hover': { background: 'linear-gradient(100deg, #D9484D, #BE2F3E)' },
+            }}
+          >
             Buat Laporan
           </Button>
         </Box>
@@ -109,19 +160,45 @@ export default function DriverReport() {
         {loading && <LoadingSkeleton rows={4} height={100} />}
         {error   && <ErrorState message={error} onRetry={fetchData} />}
 
-        {!loading && !error && kerusakans.length === 0 && <EmptyState message="Belum ada laporan kerusakan" icon="🔧" />}
+        {!loading && !error && kerusakans.length === 0 && <EmptyState message="Belum ada laporan kerusakan" />}
 
         {!loading && !error && (
-          <Box display="flex" flexDirection="column" gap={2} component="ul" aria-label="Daftar laporan kerusakan" sx={{ listStyle: 'none', p: 0, m: 0 }}>
+          <Box
+            component="ul"
+            aria-label="Daftar laporan kerusakan"
+            sx={{ listStyle: 'none', p: 0, m: 0, display: 'flex', flexDirection: 'column', gap: 2 }}
+          >
             {kerusakans.map((k) => (
-              <Card component="li" key={k.id} className="animate-fadeInUp" sx={{ background: 'var(--color-bg-paper)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}>
-                <CardContent sx={{ p: 3 }}>
-                  <Box display="flex" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap={1} mb={2}>
-                    <Box>
-                      <Typography variant="subtitle1" fontWeight={700} sx={{ color: '#F1F5F9' }}>{k.kendaraan?.merek}</Typography>
-                      <Typography variant="caption" sx={{ color: '#64748B', fontFamily: 'monospace', fontWeight: 600 }}>{k.kendaraan?.plat_nomor}</Typography>
+              <Card
+                component="li"
+                key={k.id}
+                className="animate-fadeInUp"
+                sx={{
+                  background: 'linear-gradient(135deg, rgba(24,14,28,0.92), rgba(20,16,32,0.9))',
+                  border: '1px solid rgba(255,110,137,0.18)',
+                  borderRadius: '14px',
+                }}
+              >
+                <CardContent sx={{ p: { xs: 2.25, sm: 2.75 }, '&:last-child': { pb: { xs: 2.25, sm: 2.75 } } }}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      flexWrap: 'wrap',
+                      gap: 1.25,
+                      mb: 1.75,
+                    }}
+                  >
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant="subtitle1" sx={{ color: '#F8F3FA', fontWeight: 750, lineHeight: 1.25 }}>
+                        {k.kendaraan?.merek}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: '#9B93A4', fontFamily: 'monospace', fontWeight: 600, display: 'block', mt: 0.35 }}>
+                        {k.kendaraan?.plat_nomor}
+                      </Typography>
                     </Box>
-                    <Box display="flex" gap={1} alignItems="center">
+                    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexShrink: 0 }}>
                       <Chip label={k.status} color={STATUS_COLORS[k.status] || 'default'} size="small" sx={{ fontWeight: 700 }} />
                       {k.status === 'Pending' && (
                         <IconButton size="small" onClick={() => handleCancel(k.id)} aria-label={`Batalkan laporan ${k.kendaraan?.merek}`} sx={{ color: '#EF4444', '&:hover': { background: 'rgba(239,68,68,0.1)' } }}>
@@ -130,15 +207,15 @@ export default function DriverReport() {
                       )}
                     </Box>
                   </Box>
-                  <Typography variant="body2" sx={{ color: '#94A3B8', mb: 1.5 }}>{k.catatan}</Typography>
+                  <Typography variant="body2" sx={{ color: '#CFC6D8', mb: 1.75, lineHeight: 1.55 }}>{k.catatan}</Typography>
                   {k.kendala?.length > 0 && (
-                    <Box display="flex" gap={0.75} flexWrap="wrap">
+                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                       {k.kendala.map((kd, i) => (
-                        <Chip key={i} label={kd.name} size="small" sx={{ background: 'rgba(170,43,29,0.1)', color: '#FCA5A5', border: '1px solid rgba(170,43,29,0.2)', fontSize: '0.7rem' }} />
+                        <Chip key={i} label={kd.name} size="small" sx={{ background: 'rgba(220,75,90,0.14)', color: '#FCA5A5', border: '1px solid rgba(220,75,90,0.28)', fontSize: '0.72rem' }} />
                       ))}
                     </Box>
                   )}
-                  <Typography variant="caption" sx={{ color: '#475569', display: 'block', mt: 1.5 }}>
+                  <Typography variant="caption" sx={{ color: '#8E8699', display: 'block', mt: 2 }}>
                     {new Date(k.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
                     {k.mekanik && ` · Mekanik: ${k.mekanik.username}`}
                   </Typography>
@@ -174,10 +251,33 @@ export default function DriverReport() {
                 inputProps={{ maxLength: 1000, 'aria-required': true }}
               />
 
+              <Box>
+                <Button
+                  variant="outlined"
+                  startIcon={aiLoading ? <CircularProgress size={16} /> : <AutoAwesomeIcon />}
+                  onClick={handleGetAiAdvice}
+                  disabled={aiLoading}
+                  sx={{ borderColor: 'rgba(168,85,247,0.45)', color: '#C4B5FD', '&:hover': { borderColor: '#A855F7', background: 'rgba(168,85,247,0.08)' } }}
+                >
+                  {aiLoading ? 'Menganalisis...' : 'Dapatkan saran awal AI'}
+                </Button>
+                {aiAdvice && (
+                  <Box role="status" sx={{ mt: 1.5, p: 2, borderRadius: '10px', background: 'rgba(168,85,247,0.07)', border: '1px solid rgba(168,85,247,0.22)' }}>
+                    <Typography variant="caption" sx={{ color: '#C4B5FD', fontWeight: 700, display: 'block', mb: 0.5 }}>
+                      Saran Awal AI
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: '#DDD6FE', lineHeight: 1.7 }}>{aiAdvice}</Typography>
+                    <Typography variant="caption" sx={{ color: '#A78BFA', display: 'block', mt: 1 }}>
+                      Saran ini bukan diagnosis atau keputusan perbaikan pasti.
+                    </Typography>
+                  </Box>
+                )}
+              </Box>
+
               {/* Tambah kendala */}
               <Box>
                 <Typography variant="caption" sx={{ color: '#94A3B8', fontWeight: 600, mb: 1, display: 'block' }}>Daftar Kendala *</Typography>
-                <Box display="flex" gap={1} flexDirection={{ xs: 'column', sm: 'row' }}>
+                <Box sx={{ display: 'flex', gap: 1, flexDirection: { xs: 'column', sm: 'row' } }}>
                   <TextField
                     size="small"
                     placeholder="Nama kendala"
@@ -196,7 +296,11 @@ export default function DriverReport() {
                 {formErrors.kendala && <Typography variant="caption" color="error" sx={{ mt: 0.5, display: 'block' }}>{formErrors.kendala}</Typography>}
 
                 {form.kendala.length > 0 && (
-                  <Box mt={1.5} display="flex" flexDirection="column" gap={1} component="ul" aria-label="Daftar kendala yang ditambahkan" sx={{ listStyle: 'none', p: 0, m: 0 }}>
+                  <Box
+                    component="ul"
+                    aria-label="Daftar kendala yang ditambahkan"
+                    sx={{ listStyle: 'none', p: 0, m: 0, mt: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }}
+                  >
                     {form.kendala.map((kd, i) => (
                       <Box component="li" key={i} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1, background: 'rgba(170,43,29,0.06)', border: '1px solid rgba(170,43,29,0.15)', borderRadius: '8px' }}>
                         <Box>
@@ -219,6 +323,7 @@ export default function DriverReport() {
           </Box>
         </Dialog>
       </Box>
+      </DriverShell>
     </AppLayout>
   );
 }

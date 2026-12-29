@@ -6,12 +6,20 @@ const apiClient = axios.create({
   timeout: 10000,
 });
 
+const AUTH_STORE_KEY = 'sagara_auth';
+
+apiClient.interceptors.request.use((request) => {
+  const session = authService.getSession();
+  if (session?.accessToken) {
+    request.headers.Authorization = `Bearer ${session.accessToken}`;
+  }
+  return request;
+});
+
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => Promise.reject(new Error(error.response?.data?.message || error.message))
 );
-
-const AUTH_STORE_KEY = 'sagara_auth';
 
 export const authService = {
   login: async (role, username, key) => {
@@ -56,12 +64,10 @@ export const userService = {
 
 export const kerusakanService = {
   getAll: (params = {}) => apiClient.get('/kerusakan', { params }),
-  getByDriver: (driverId) => apiClient.get('/kerusakan', { params: { driver_id: driverId } }),
+  getByDriver: () => apiClient.get('/kerusakan'),
   create: (payload) => apiClient.post('/kerusakan', payload),
   approve: (id, mekanikId) => apiClient.patch(`/kerusakan/${id}/approve`, { mekanik_id: mekanikId }),
-  cancel: (id, driverId) => apiClient.patch(`/kerusakan/${id}/cancel`, null, {
-    params: { driver_id: driverId },
-  }),
+  cancel: (id) => apiClient.patch(`/kerusakan/${id}/cancel`),
   complete: (id, mekanikId) => apiClient.patch(`/kerusakan/${id}/complete`, null, {
     params: { mekanik_id: mekanikId },
   }),
@@ -70,6 +76,7 @@ export const kerusakanService = {
 export const bensinService = {
   getAll: (params) => apiClient.get('/bensin', { params }),
   create: (payload) => apiClient.post('/bensin', payload),
+  reimburse: (id, buktiReimburse) => apiClient.patch(`/bensin/${id}/reimburse`, { bukti_reimburse: buktiReimburse }),
   cancel: (id, driverId) => apiClient.patch(`/bensin/${id}/cancel`, null, {
     params: { driver_id: driverId },
   }),
@@ -78,14 +85,19 @@ export const bensinService = {
 export const towingService = {
   getAll: (params) => apiClient.get('/towing', { params }),
   create: (payload) => apiClient.post('/towing', payload),
+  updateStatus: (id, status) => apiClient.patch(`/towing/${id}/status`, { status }),
   cancel: (id, driverId) => apiClient.patch(`/towing/${id}/cancel`, null, {
     params: { driver_id: driverId },
   }),
 };
 
 export const billService = {
-  getAll: () => apiClient.get('/bills'),
+  getAll: (params) => apiClient.get('/bills', { params }),
   create: (payload) => apiClient.post('/bills', payload),
+};
+
+export const aiService = {
+  getRepairAdvice: (description) => apiClient.post('/ai/repair-advice', { description }),
 };
 
 // External API call example (JSONPlaceholder) - sesuai spesifikasi "Public API"
