@@ -32,7 +32,10 @@ export default function Landing() {
 
   return (
     <Box component="main" className="landing-fullscreen" sx={{
-      position: 'relative',
+      position: 'fixed',
+      inset: 0,
+      width: '100%',
+      height: '100%',
       overflow: 'hidden',
       backgroundColor: '#080D19',
       backgroundImage: `linear-gradient(90deg, rgba(198,46,34,0.12), transparent 24%, transparent 76%, rgba(198,46,34,0.12)), radial-gradient(ellipse at 50% 38%, rgba(46,57,100,0.58) 0%, rgba(10,14,28,0.82) 48%, #080D19 100%)`,

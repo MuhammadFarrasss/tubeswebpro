@@ -76,6 +76,7 @@ export const kerusakanService = {
 export const bensinService = {
   getAll: (params) => apiClient.get('/bensin', { params }),
   create: (payload) => apiClient.post('/bensin', payload),
+  reimburse: (id, buktiReimburse) => apiClient.patch(`/bensin/${id}/reimburse`, { bukti_reimburse: buktiReimburse }),
   cancel: (id, driverId) => apiClient.patch(`/bensin/${id}/cancel`, null, {
     params: { driver_id: driverId },
   }),
@@ -84,14 +85,19 @@ export const bensinService = {
 export const towingService = {
   getAll: (params) => apiClient.get('/towing', { params }),
   create: (payload) => apiClient.post('/towing', payload),
+  updateStatus: (id, status) => apiClient.patch(`/towing/${id}/status`, { status }),
   cancel: (id, driverId) => apiClient.patch(`/towing/${id}/cancel`, null, {
     params: { driver_id: driverId },
   }),
 };
 
 export const billService = {
-  getAll: () => apiClient.get('/bills'),
+  getAll: (params) => apiClient.get('/bills', { params }),
   create: (payload) => apiClient.post('/bills', payload),
+};
+
+export const aiService = {
+  getRepairAdvice: (description) => apiClient.post('/ai/repair-advice', { description }),
 };
 
 // External API call example (JSONPlaceholder) - sesuai spesifikasi "Public API"

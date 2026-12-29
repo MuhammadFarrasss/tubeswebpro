@@ -49,6 +49,11 @@ body {
   line-height: 1.6;
 }
 
+#root {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
 /* ---- Scrollbar ---- */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: var(--color-bg); }
@@ -126,6 +131,7 @@ body {
 }
 
 .landing-fullscreen {
+  width: 100%;
   height: 100vh;
   height: 100dvh;
 }

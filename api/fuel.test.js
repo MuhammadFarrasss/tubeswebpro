@@ -61,8 +61,10 @@ function makeReceipt(overrides = {}) {
   };
 }
 
-async function callHandler(method, path, body) {
-  const request = { method, body };
+const SAMPLE_IMAGE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=';
+
+async function callHandler(method, path, body, auth) {
+  const request = { method, body, auth };
   const response = makeResponse();
   const url = new URL(path, 'http://localhost');
   await handleFuelRequest(request, response, url, null, url.pathname.match(fuelRoute));
@@ -98,12 +100,23 @@ describe('Prisma fuel receipts', () => {
     expect(response.body[0].driver.passwordHash).toBeUndefined();
   });
 
-  it('creates a validated receipt through Prisma', async () => {
+  it('creates a validated receipt with required image and bank metadata through Prisma', async () => {
+    const storedEnvelope = JSON.stringify({
+      __fuelPayload: 1,
+      gambar: SAMPLE_IMAGE,
+      bukti_reimburse: null,
+      bank: 'BCA',
+      no_rekening: '888755515',
+    });
+    prismaMock.fuelReceipt.create.mockResolvedValue(makeReceipt({ gambar: storedEnvelope }));
+
     const response = await callHandler('POST', '/api/bensin', {
       driver_id: 2,
       kendaraan_id: 3,
       nominal: 25000,
-      gambar: null,
+      bank: 'BCA',
+      no_rekening: '888755515',
+      gambar: SAMPLE_IMAGE,
     });
 
     expect(response.statusCode).toBe(201);
@@ -112,18 +125,29 @@ describe('Prisma fuel receipts', () => {
         driverId: 2,
         vehicleId: 3,
         nominal: 25000,
-        gambar: null,
+        gambar: storedEnvelope,
         status: 'Pending',
       },
     }));
     expect(response.body.created_at).toBe('2026-12-10T10:00:00.000Z');
+    expect(response.body.gambar).toBe(SAMPLE_IMAGE);
+    expect(response.body.bank).toBe('BCA');
+    expect(response.body.no_rekening).toBe('888755515');
+    expect(response.body.bukti_reimburse).toBeNull();
   });
 
-  it('rejects fractional amounts and invalid image data before creating a receipt', async () => {
+  it('rejects missing receipt image, fractional amounts, and invalid image data', async () => {
+    const missingImage = await callHandler('POST', '/api/bensin', {
+      driver_id: 2,
+      kendaraan_id: 3,
+      nominal: 25000,
+      gambar: null,
+    });
     const fractional = await callHandler('POST', '/api/bensin', {
       driver_id: 2,
       kendaraan_id: 3,
       nominal: 25000.5,
+      gambar: SAMPLE_IMAGE,
     });
     const invalidImage = await callHandler('POST', '/api/bensin', {
       driver_id: 2,
@@ -132,6 +156,7 @@ describe('Prisma fuel receipts', () => {
       gambar: 'https://example.com/receipt.jpg',
     });
 
+    expect(missingImage.statusCode).toBe(400);
     expect(fractional.statusCode).toBe(400);
     expect(invalidImage.statusCode).toBe(400);
     expect(prismaMock.fuelReceipt.create).not.toHaveBeenCalled();
@@ -159,5 +184,67 @@ describe('Prisma fuel receipts', () => {
 
     expect(response.statusCode).toBe(403);
     expect(prismaMock.fuelReceipt.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('allows Admin to list all fuel receipts and search by bank/account/driver', async () => {
+    prismaMock.fuelReceipt.findMany.mockResolvedValue([
+      makeReceipt({
+        id: 1,
+        gambar: JSON.stringify({ __fuelPayload: 1, gambar: SAMPLE_IMAGE, bukti_reimburse: null, bank: 'BCA', no_rekening: '888755515' }),
+      }),
+      makeReceipt({
+        id: 2,
+        gambar: JSON.stringify({ __fuelPayload: 1, gambar: SAMPLE_IMAGE, bukti_reimburse: null, bank: 'GOPAY', no_rekening: '081234567' }),
+      }),
+    ]);
+
+    const response = await callHandler('GET', '/api/bensin?search=gopay', undefined, { userId: 1, role: 'Admin' });
+
+    expect(response.statusCode).toBe(200);
+    expect(prismaMock.fuelReceipt.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: {} }));
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0].id).toBe(2);
+    expect(response.body[0].bank).toBe('GOPAY');
+  });
+
+  it('requires transfer proof when Admin reimburses a pending fuel receipt', async () => {
+    const initialEnvelope = JSON.stringify({
+      __fuelPayload: 1,
+      gambar: SAMPLE_IMAGE,
+      bukti_reimburse: null,
+      bank: 'BCA',
+      no_rekening: '888755515',
+    });
+    const completedEnvelope = JSON.stringify({
+      __fuelPayload: 1,
+      gambar: SAMPLE_IMAGE,
+      bukti_reimburse: SAMPLE_IMAGE,
+      bank: 'BCA',
+      no_rekening: '888755515',
+    });
+
+    prismaMock.fuelReceipt.findUnique.mockResolvedValueOnce(makeReceipt({ gambar: initialEnvelope }));
+    const missingProof = await callHandler(
+      'PATCH',
+      '/api/bensin/8/reimburse',
+      { bukti_reimburse: null },
+      { userId: 1, role: 'Admin' },
+    );
+    expect(missingProof.statusCode).toBe(400);
+
+    prismaMock.fuelReceipt.findUnique
+      .mockResolvedValueOnce(makeReceipt({ gambar: initialEnvelope }))
+      .mockResolvedValueOnce(makeReceipt({ gambar: completedEnvelope, status: 'Selesai' }));
+    const successRes = await callHandler(
+      'PATCH',
+      '/api/bensin/8/reimburse',
+      { bukti_reimburse: SAMPLE_IMAGE },
+      { userId: 1, role: 'Admin' },
+    );
+    expect(successRes.statusCode).toBe(200);
+    expect(successRes.body.status).toBe('Selesai');
+    expect(successRes.body.gambar).toBe(SAMPLE_IMAGE);
+    expect(successRes.body.bukti_reimburse).toBe(SAMPLE_IMAGE);
+    expect(successRes.body.bank).toBe('BCA');
   });
 });

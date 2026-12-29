@@ -61,8 +61,8 @@ function makeTowing(overrides = {}) {
   };
 }
 
-async function callHandler(method, path, body) {
-  const request = { method, body };
+async function callHandler(method, path, body, auth) {
+  const request = { method, body, auth };
   const response = makeResponse();
   const url = new URL(path, 'http://localhost');
   await handleTowingRequest(request, response, url, null, url.pathname.match(towingRoute));
@@ -151,6 +151,79 @@ describe('Prisma towing requests', () => {
     prismaMock.towingRequest.findUnique.mockResolvedValue(makeTowing({ status: 'Approved' }));
 
     const response = await callHandler('PATCH', '/api/towing/8/cancel?driver_id=2');
+
+    expect(response.statusCode).toBe(409);
+    expect(prismaMock.towingRequest.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('stores and extracts GPS coordinates cleanly without schema changes', async () => {
+    prismaMock.towingRequest.create.mockResolvedValue(makeTowing({
+      lokasi: 'Jalan Kiara Sari Utama, Buahbatu, Bandung (-6.94935, 107.64406)',
+    }));
+
+    const response = await callHandler('POST', '/api/towing', {
+      driver_id: 2,
+      kendaraan_id: 3,
+      lokasi: 'Jalan Kiara Sari Utama, Buahbatu, Bandung',
+      catatan: 'ada tiang listrik',
+      latitude: -6.94935,
+      longitude: 107.64406,
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(prismaMock.towingRequest.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        lokasi: 'Jalan Kiara Sari Utama, Buahbatu, Bandung (-6.94935, 107.64406)',
+      }),
+    }));
+    expect(response.body.lokasi).toBe('Jalan Kiara Sari Utama, Buahbatu, Bandung');
+    expect(response.body.latitude).toBeCloseTo(-6.94935, 5);
+    expect(response.body.longitude).toBeCloseTo(107.64406, 5);
+  });
+
+  it('allows Admin to list all towing requests and filter by search query', async () => {
+    prismaMock.towingRequest.findMany.mockResolvedValue([
+      makeTowing({ id: 1, lokasi: 'Jalan Kiara Sari Utama, Bandung (-6.94935, 107.64406)', catatan: 'mogok' }),
+      makeTowing({ id: 2, lokasi: 'Jl. Sudirman Jakarta', catatan: 'ban pecah' }),
+    ]);
+
+    const response = await callHandler('GET', '/api/towing?search=bandung', undefined, { userId: 1, role: 'Admin' });
+
+    expect(response.statusCode).toBe(200);
+    expect(prismaMock.towingRequest.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: {} }));
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0].id).toBe(1);
+  });
+
+  it('transitions towing status Pending -> Diproses -> Selesai for Admin', async () => {
+    prismaMock.towingRequest.findUnique
+      .mockResolvedValueOnce(makeTowing({ status: 'Pending' }))
+      .mockResolvedValueOnce(makeTowing({ status: 'Diproses' }));
+
+    const processRes = await callHandler(
+      'PATCH',
+      '/api/towing/8/status',
+      { status: 'Diproses' },
+      { userId: 1, role: 'Admin' },
+    );
+
+    expect(processRes.statusCode).toBe(200);
+    expect(processRes.body.status).toBe('Diproses');
+    expect(prismaMock.towingRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: 8, status: 'Pending' },
+      data: { status: 'Diproses' },
+    });
+  });
+
+  it('rejects invalid towing status transitions', async () => {
+    prismaMock.towingRequest.findUnique.mockResolvedValue(makeTowing({ status: 'Pending' }));
+
+    const response = await callHandler(
+      'PATCH',
+      '/api/towing/8/status',
+      { status: 'Selesai' },
+      { userId: 1, role: 'Admin' },
+    );
 
     expect(response.statusCode).toBe(409);
     expect(prismaMock.towingRequest.updateMany).not.toHaveBeenCalled();

@@ -69,8 +69,8 @@ function makeBill() {
   };
 }
 
-async function callHandler(method, path, body) {
-  const request = { method, body };
+async function callHandler(method, path, body, auth) {
+  const request = { method, body, auth };
   const response = makeResponse();
   const url = new URL(path, 'http://localhost');
   await handleBillRequest(request, response, url, null, url.pathname.match(billRoute));
@@ -147,5 +147,16 @@ describe('Prisma repair bills', () => {
 
     expect(response.statusCode).toBe(403);
     expect(prismaMock.bill.create).not.toHaveBeenCalled();
+  });
+
+  it('scopes GET /api/bills to the authenticated mechanic', async () => {
+    prismaMock.bill.findMany.mockResolvedValue([makeBill()]);
+
+    const response = await callHandler('GET', '/api/bills?mekanik_id=99', undefined, { userId: 4, role: 'Mekanik' });
+
+    expect(response.statusCode).toBe(200);
+    expect(prismaMock.bill.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { mechanicId: 4 },
+    }));
   });
 });

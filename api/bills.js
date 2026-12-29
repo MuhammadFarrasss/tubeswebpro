@@ -47,11 +47,24 @@ function positiveInteger(value) {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-export async function handleBillRequest(request, response, _url, _database, match) {
+export async function handleBillRequest(request, response, url, _database, match) {
   const [, id] = match;
 
   if (request.method === 'GET' && !id) {
+    const mechanicIdParam = url?.searchParams?.get('mekanik_id') ?? null;
+    const isMekanik = request.auth?.role === 'Mekanik';
+    const mechanicId = isMekanik
+      ? request.auth.userId
+      : (mechanicIdParam === null ? null : positiveInteger(mechanicIdParam));
+
+    if (!isMekanik && mechanicIdParam !== null && mechanicId === null) {
+      respond(response, 400, { message: 'mekanik_id tidak valid' });
+      return;
+    }
+
+    const where = mechanicId === null ? undefined : { mechanicId };
     const bills = await prisma.bill.findMany({
+      ...(where ? { where } : {}),
       include: billRelations,
       orderBy: { createdAt: 'desc' },
     });

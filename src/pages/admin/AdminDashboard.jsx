@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
 import {
-  Avatar, Box, Button, Card, CardActionArea, IconButton, Skeleton, Tooltip, Typography,
+  Box, Button, Card, CardActionArea, Skeleton, Typography,
 } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
@@ -11,21 +10,12 @@ import BuildIcon from '@mui/icons-material/Build';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import DirectionsCarIcon from '@mui/icons-material/DirectionsCar';
 import KeyIcon from '@mui/icons-material/Key';
-import LogoutIcon from '@mui/icons-material/Logout';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import SearchIcon from '@mui/icons-material/Search';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
-import { useAuth } from '../../contexts/AuthContext';
 import AppLayout from '../../components/AppLayout';
+import AdminTopBar from '../../components/AdminTopBar';
 import { dashboardService } from '../../services/api';
-
-const DASHBOARD_NAV = [
-  { label: 'Dashboard', path: '/admin/dashboard' },
-  { label: 'Generate Key', path: '/admin/generate-key' },
-  { label: 'Kendaraan', path: '/admin/kendaraan' },
-  { label: 'Pengajuan', path: '/admin/pengajuan-perbaikan' },
-  { label: 'Laporan Biaya', path: '/admin/laporan-biaya' },
-];
 
 const STAT_CARDS = [
   {
@@ -95,106 +85,6 @@ const panelSx = {
   color: '#F6F1F7',
 };
 
-function DashboardHeader({ user, onLogout }) {
-  const navigate = useNavigate();
-
-  return (
-    <Box component="header" sx={{ maxWidth: 1180, mx: 'auto', pt: { xs: 1.5, md: 2 }, px: { xs: 1.5, sm: 2 } }}>
-      <Box sx={{
-        minHeight: 54,
-        px: { xs: 1.25, sm: 2 },
-        py: { xs: 1, md: 0 },
-        display: 'flex',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: 1,
-        border: '1px solid rgba(255,117,146,0.15)',
-        borderRadius: '999px',
-        background: 'rgba(31,23,45,0.88)',
-        backdropFilter: 'blur(14px)',
-      }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: { xs: '1 1 auto', md: '0 0 auto' }, minWidth: 0 }}>
-          <Box sx={{
-            width: 34,
-            height: 34,
-            borderRadius: '11px',
-            border: '1px solid rgba(255,91,117,0.22)',
-            display: 'grid',
-            placeItems: 'center',
-            color: '#56B8FF',
-            fontSize: '0.68rem',
-            fontWeight: 900,
-            fontStyle: 'italic',
-          }}>
-            STU
-          </Box>
-          <Typography noWrap sx={{ color: '#F8F3FA', fontSize: '1rem', fontWeight: 750 }}>
-            Sagara Daily Checkup
-          </Typography>
-        </Box>
-
-        <Box component="nav" aria-label="Navigasi admin" sx={{
-          order: { xs: 3, md: 0 },
-          flex: { xs: '1 0 100%', md: '1 1 auto' },
-          display: 'flex',
-          justifyContent: { xs: 'flex-start', md: 'center' },
-          gap: 0.35,
-          overflowX: 'auto',
-          scrollbarWidth: 'none',
-          '&::-webkit-scrollbar': { display: 'none' },
-        }}>
-          {DASHBOARD_NAV.map((item, index) => (
-            <Button
-              key={item.path}
-              onClick={() => navigate(item.path)}
-              aria-current={index === 0 ? 'page' : undefined}
-              sx={{
-                flexShrink: 0,
-                minWidth: 0,
-                px: { xs: 1.15, sm: 1.5 },
-                py: 0.75,
-                borderRadius: '999px',
-                color: index === 0 ? '#FFFFFF' : '#C9C0D0',
-                background: index === 0 ? 'linear-gradient(100deg,#A6204A,#6D1636)' : 'transparent',
-                fontSize: '0.88rem',
-                fontWeight: index === 0 ? 750 : 550,
-                '&:hover': { background: index === 0 ? '#8D1C40' : 'rgba(255,255,255,0.06)' },
-              }}
-            >
-              {item.label}
-            </Button>
-          ))}
-        </Box>
-
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, ml: { xs: 'auto', md: 0 }, flexShrink: 0 }}>
-          <Avatar sx={{
-            width: 30,
-            height: 30,
-            border: '1px solid rgba(255,255,255,0.25)',
-            bgcolor: '#34334A',
-            color: '#F7E9F0',
-            fontSize: '0.78rem',
-            fontWeight: 800,
-          }}>
-            {user?.username?.slice(0, 2)?.toUpperCase() || 'AD'}
-          </Avatar>
-          <Box sx={{ display: { xs: 'none', sm: 'block' }, minWidth: 0 }}>
-            <Typography noWrap sx={{ maxWidth: 120, color: '#F7F1F8', fontSize: '0.85rem', fontWeight: 700 }}>
-              {user?.username || 'Admin'}
-            </Typography>
-            <Typography sx={{ color: '#E57891', fontSize: '0.76rem', lineHeight: 1 }}>Online</Typography>
-          </Box>
-          <Tooltip title="Logout">
-            <IconButton onClick={onLogout} aria-label="Logout" size="small" sx={{ color: '#C8BED0' }}>
-              <LogoutIcon sx={{ fontSize: 17 }} />
-            </IconButton>
-          </Tooltip>
-        </Box>
-      </Box>
-    </Box>
-  );
-}
-
 function StatCard({ stat, value, loading }) {
   return (
     <Card sx={{
@@ -246,7 +136,6 @@ function StatCard({ stat, value, loading }) {
 }
 
 export default function AdminDashboard() {
-  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [activities, setActivities] = useState([]);
@@ -273,12 +162,6 @@ export default function AdminDashboard() {
 
   useEffect(() => { void loadData(); }, []);
 
-  const handleLogout = () => {
-    logout();
-    toast.info('Logout berhasil');
-    navigate('/admin/login');
-  };
-
   return (
     <AppLayout hideNavigation>
       <Box component="main" sx={{
@@ -286,7 +169,7 @@ export default function AdminDashboard() {
         overflow: 'hidden',
         background: 'radial-gradient(ellipse at 100% 0%, rgba(119,17,48,0.32), transparent 34%), radial-gradient(ellipse at 0% 100%, rgba(64,22,93,0.17), transparent 38%), #0B0612',
       }}>
-        <DashboardHeader user={user} onLogout={handleLogout} />
+        <AdminTopBar activePath="/admin/dashboard" />
         <Box sx={{ maxWidth: 1180, mx: 'auto', px: { xs: 1.5, sm: 2 }, pt: 1.5, pb: 4 }}>
           <Box sx={{
             ...panelSx,

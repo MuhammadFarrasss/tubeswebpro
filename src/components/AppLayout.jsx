@@ -16,12 +16,16 @@ const PAGE_NAMES = {
   '/admin/kendaraan': 'Kendaraan',
   '/admin/generate-key': 'Akses & Akun',
   '/admin/pengajuan-perbaikan': 'Pengajuan Perbaikan',
+  '/admin/pengajuan-towing': 'Pengajuan Towing',
   '/admin/laporan-biaya': 'Laporan Biaya',
+  '/admin/laporan-biaya-bensin': 'Laporan Biaya Bensin',
   '/driver/dashboard': 'Dashboard',
   '/driver/report': 'Laporan Kerusakan',
   '/driver/struk-bensin': 'Struk Bensin',
   '/driver/towing': 'Permintaan Towing',
   '/mekanik/dashboard': 'Job Queue',
+  '/mekanik/bill': 'Riwayat Bill',
+  '/mekanik/tanya-ai': 'Tanya AI',
 };
 
 export default function AppLayout({ children, hideNavigation = false }) {

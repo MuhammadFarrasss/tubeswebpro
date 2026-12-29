@@ -2,19 +2,28 @@
 // Tanggung jawab: Farras (feature/farras)
 import React, { useState, useEffect } from 'react';
 import AppLayout from '../../components/AppLayout';
+import DriverShell from '../../components/DriverShell';
 import { bensinService, kendaraanService } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { LoadingSkeleton, ErrorState, EmptyState } from '../../components/StateComponents';
 import {
   Box, Typography, Button, TextField, Card, CardContent, Chip,
   Dialog, DialogTitle, DialogContent, DialogActions, InputAdornment, IconButton,
+  FormControl, InputLabel, Select, MenuItem,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CancelIcon from '@mui/icons-material/Cancel';
 import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
+import CloseIcon from '@mui/icons-material/Close';
+import LocalGasStationIcon from '@mui/icons-material/LocalGasStation';
+import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import { toast } from 'react-toastify';
 
-const STATUS_COLORS = { Pending: 'warning', Diterima: 'success', Cancelled: 'default' };
+const STATUS_COLORS = { Pending: 'warning', Diterima: 'success', Selesai: 'success', Cancelled: 'default' };
+const STATUS_LABELS = { Pending: 'Menunggu', Diterima: 'Selesai', Selesai: 'Selesai', Cancelled: 'Dibatalkan' };
+const BANK_OPTIONS = ['BCA', 'BRI', 'BNI', 'Mandiri', 'BSI', 'CIMB Niaga', 'GOPAY', 'OVO', 'DANA', 'ShopeePay', 'Lainnya'];
+
 const fmt = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
 const MAX_IMAGE_SIZE = 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -23,6 +32,7 @@ function validate(form) {
   const errors = {};
   if (!form.nominal || Number(form.nominal) < 10000) errors.nominal = 'Nominal minimum Rp 10.000';
   else if (Number(form.nominal) > 5000000) errors.nominal = 'Maksimum Rp 5.000.000 per pengisian';
+  if (!form.gambar) errors.gambar = 'Bukti resi bensin wajib diunggah';
   return errors;
 }
 
@@ -35,17 +45,20 @@ function readImageAsDataUrl(file) {
   });
 }
 
+const INITIAL_FORM = { nominal: '', bank: '', no_rekening: '', gambar: null };
+
 export default function DriverBensin() {
   const { user } = useAuth();
-  const [struks, setStruks]     = useState([]);
+  const [struks, setStruks] = useState([]);
   const [kendaraan, setKendaraan] = useState(null);
-  const [loading, setLoading]   = useState(true);
-  const [error, setError]       = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState({});
-  const [form, setForm] = useState({ nominal: '', gambar: null });
+  const [form, setForm] = useState(INITIAL_FORM);
   const [preview, setPreview] = useState(null);
+  const [viewImage, setViewImage] = useState(null);
   const [cancelingId, setCancelingId] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -102,7 +115,7 @@ export default function DriverBensin() {
   };
 
   const resetForm = () => {
-    setForm({ nominal: '', gambar: null });
+    setForm(INITIAL_FORM);
     setFormErrors({});
     setPreview(null);
   };
@@ -116,7 +129,7 @@ export default function DriverBensin() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const errs = validate(form);
-    if (formErrors.gambar) errs.gambar = formErrors.gambar;
+    if (formErrors.gambar && !form.gambar) errs.gambar = formErrors.gambar;
     if (Object.keys(errs).length) { setFormErrors(errs); return; }
     if (!kendaraan) {
       toast.error('Akun Anda belum memiliki kendaraan yang ditugaskan');
@@ -124,11 +137,14 @@ export default function DriverBensin() {
     }
     setSubmitting(true);
     try {
+      const dataUrl = await readImageAsDataUrl(form.gambar);
       const { data } = await bensinService.create({
         nominal: Number(form.nominal),
+        bank: form.bank.trim(),
+        no_rekening: form.no_rekening.trim(),
         driver_id: user.id,
         kendaraan_id: kendaraan.id,
-        gambar: form.gambar ? await readImageAsDataUrl(form.gambar) : null,
+        gambar: dataUrl,
       });
       toast.success('Struk bensin berhasil dikirim!');
       setFormOpen(false);
@@ -150,14 +166,42 @@ export default function DriverBensin() {
   };
 
   return (
-    <AppLayout>
-      <Box component="section" className="content-area" aria-label="Struk Bensin">
-        <Box display="flex" justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} flexDirection={{ xs: 'column', sm: 'row' }} gap={2} mb={4}>
+    <AppLayout hideNavigation>
+      <DriverShell activePath="/driver/struk-bensin">
+      <Box component="section" aria-label="Struk Bensin">
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: { xs: 'stretch', sm: 'center' },
+            flexDirection: { xs: 'column', sm: 'row' },
+            gap: 2,
+            mb: 3.5,
+          }}
+        >
           <Box>
-            <Typography component="h1" variant="h4" fontWeight={800} sx={{ color: '#F1F5F9', mb: 0.5 }}>Struk Bensin</Typography>
-            <Typography variant="body2" sx={{ color: 'var(--color-text-secondary)' }}>Upload bukti pengisian bahan bakar</Typography>
+            <Typography component="h1" sx={{ color: '#F8F3FA', fontSize: { xs: '1.65rem', sm: '2rem' }, fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 1.15, mb: 0.6 }}>
+              Struk Bensin
+            </Typography>
+            <Typography variant="body2" sx={{ color: '#A99FB4' }}>
+              Upload bukti resi pengisian bahan bakar untuk pengajuan reimburse
+            </Typography>
           </Box>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => { resetForm(); setFormOpen(true); }} disabled={!kendaraan || loading} aria-label="Upload struk bensin baru" sx={{ background: 'linear-gradient(135deg,#D97706,#F59E0B)', flexShrink: 0 }}>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => { resetForm(); setFormOpen(true); }}
+            disabled={!kendaraan || loading}
+            aria-label="Upload struk bensin baru"
+            sx={{
+              minHeight: 44,
+              px: 2.5,
+              borderRadius: '10px',
+              background: 'linear-gradient(135deg,#D97706,#F59E0B)',
+              flexShrink: 0,
+              alignSelf: { xs: 'flex-start', sm: 'auto' },
+            }}
+          >
             Upload Struk
           </Button>
         </Box>
@@ -169,27 +213,79 @@ export default function DriverBensin() {
         )}
 
         {loading && <LoadingSkeleton rows={4} height={80} />}
-        {error   && <ErrorState message={error} onRetry={retryFetch} />}
-        {!loading && !error && struks.length === 0 && <EmptyState message="Belum ada struk bensin" icon="⛽" />}
+        {error && <ErrorState message={error} onRetry={retryFetch} />}
+        {!loading && !error && struks.length === 0 && <EmptyState message="Belum ada struk bensin" />}
 
         {!loading && !error && (
-          <Box display="flex" flexDirection="column" gap={2} component="ul" aria-label="Daftar struk bensin" sx={{ listStyle: 'none', p: 0, m: 0 }}>
+          <Box component="ul" aria-label="Daftar struk bensin" sx={{ listStyle: 'none', p: 0, m: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
             {struks.map((s) => (
-              <Card component="li" key={s.id} className="animate-fadeInUp" sx={{ background: 'var(--color-bg-paper)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}>
-                <CardContent sx={{ p: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
-                  <Box display="flex" alignItems="center" gap={2}>
-                    <Box sx={{ width: 48, height: 48, borderRadius: '12px', background: 'rgba(245,158,11,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem', flexShrink: 0, overflow: 'hidden' }} aria-hidden="true">
-                      {s.gambar ? <img src={s.gambar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '⛽'}
+              <Card
+                component="li"
+                key={s.id}
+                className="animate-fadeInUp"
+                sx={{
+                  background: 'linear-gradient(135deg, rgba(24,14,28,0.92), rgba(20,16,32,0.9))',
+                  border: '1px solid rgba(255,110,137,0.18)',
+                  borderRadius: '14px',
+                }}
+              >
+                <CardContent sx={{ p: { xs: 2.25, sm: 2.75 }, '&:last-child': { pb: { xs: 2.25, sm: 2.75 } }, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                    <Box
+                      component={s.gambar ? 'button' : 'div'}
+                      type={s.gambar ? 'button' : undefined}
+                      onClick={s.gambar ? () => setViewImage({ title: 'Bukti Resi Bensin', src: s.gambar }) : undefined}
+                      sx={{
+                        p: 0,
+                        border: 'none',
+                        cursor: s.gambar ? 'pointer' : 'default',
+                        width: 52,
+                        height: 52,
+                        borderRadius: '12px',
+                        background: 'rgba(245,158,11,0.1)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        overflow: 'hidden',
+                      }}
+                      aria-label={s.gambar ? 'Lihat foto resi bensin' : undefined}
+                    >
+                      {s.gambar ? (
+                        <img src={s.gambar} alt="Resi bensin" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      ) : (
+                        <LocalGasStationIcon sx={{ color: '#F59E0B', fontSize: 24 }} />
+                      )}
                     </Box>
                     <Box>
                       <Typography variant="subtitle1" fontWeight={700} sx={{ color: '#22C55E', mb: 0.25 }}>{fmt(s.nominal)}</Typography>
-                      <Typography variant="caption" sx={{ color: '#64748B' }}>
+                      <Typography variant="caption" sx={{ color: '#94A3B8', display: 'block' }}>
                         {s.kendaraan?.merek} · {s.kendaraan?.plat_nomor} · {new Date(s.created_at).toLocaleDateString('id-ID')}
                       </Typography>
+                      {(s.bank || s.no_rekening) && (
+                        <Typography variant="caption" sx={{ color: '#64748B', display: 'block' }}>
+                          {s.bank || 'Rekening'} {s.no_rekening ? `• ${s.no_rekening}` : ''}
+                        </Typography>
+                      )}
                     </Box>
                   </Box>
-                  <Box display="flex" gap={1} alignItems="center">
-                    <Chip label={s.status} color={STATUS_COLORS[s.status] || 'default'} size="small" sx={{ fontWeight: 700 }} />
+                  <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+                    {s.bukti_reimburse && (
+                      <Button
+                        size="small"
+                        startIcon={<VisibilityOutlinedIcon sx={{ fontSize: '0.95rem !important' }} />}
+                        onClick={() => setViewImage({ title: 'Bukti Transfer Reimburse', src: s.bukti_reimburse })}
+                        sx={{ textTransform: 'none', color: '#34D399', fontSize: '0.78rem', fontWeight: 600 }}
+                      >
+                        Bukti Transfer
+                      </Button>
+                    )}
+                    <Chip
+                      label={STATUS_LABELS[s.status] || s.status}
+                      color={STATUS_COLORS[s.status] || 'default'}
+                      size="small"
+                      sx={{ fontWeight: 700 }}
+                    />
                     {s.status === 'Pending' && (
                       <IconButton size="small" onClick={() => handleCancel(s.id)} disabled={cancelingId !== null} aria-label={`Batalkan struk bensin ${fmt(s.nominal)}`} sx={{ color: '#EF4444', '&:hover': { background: 'rgba(239,68,68,0.1)' } }}>
                         {cancelingId === s.id ? '…' : <CancelIcon fontSize="small" />}
@@ -206,7 +302,7 @@ export default function DriverBensin() {
         <Dialog open={formOpen} onClose={closeForm} maxWidth="xs" fullWidth PaperProps={{ sx: { background: '#111827', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 'var(--radius-xl)' } }} aria-labelledby="bensin-modal-title">
           <DialogTitle id="bensin-modal-title" sx={{ fontWeight: 700, color: '#F1F5F9' }}>Upload Struk Bensin</DialogTitle>
           <Box component="form" onSubmit={handleSubmit} noValidate aria-label="Form upload struk bensin">
-            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: 1 }}>
+            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.25, pt: 1 }}>
               <TextField
                 label="Nominal (Rp)"
                 type="number"
@@ -219,9 +315,38 @@ export default function DriverBensin() {
                 InputProps={{ startAdornment: <InputAdornment position="start"><AttachMoneyIcon sx={{ color: '#475569', fontSize: 20 }} /></InputAdornment> }}
               />
 
-              {/* Image upload */}
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '140px 1fr' }, gap: 1.5 }}>
+                <FormControl fullWidth size="small">
+                  <InputLabel id="bank-select-label">Bank / E-Wallet</InputLabel>
+                  <Select
+                    labelId="bank-select-label"
+                    value={form.bank}
+                    label="Bank / E-Wallet"
+                    onChange={(e) => setForm((p) => ({ ...p, bank: e.target.value }))}
+                  >
+                    <MenuItem value=""><em>Tidak dipilih</em></MenuItem>
+                    {BANK_OPTIONS.map((bank) => (
+                      <MenuItem key={bank} value={bank}>{bank}</MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+
+                <TextField
+                  size="small"
+                  label="Nomor Rekening / E-Wallet"
+                  value={form.no_rekening}
+                  onChange={(e) => setForm((p) => ({ ...p, no_rekening: e.target.value }))}
+                  placeholder="Contoh: 888755515"
+                  inputProps={{ maxLength: 40 }}
+                  fullWidth
+                />
+              </Box>
+
+              {/* Required receipt image upload */}
               <Box>
-                <Typography variant="caption" sx={{ color: '#94A3B8', fontWeight: 600, mb: 1, display: 'block' }}>Foto Struk (opsional)</Typography>
+                <Typography variant="caption" sx={{ color: '#CBD5E1', fontWeight: 700, mb: 1, display: 'block' }}>
+                  Foto Resi / Struk Bensin <Box component="span" sx={{ color: '#EF4444' }}>*</Box>
+                </Typography>
                 <Box
                   component="label"
                   htmlFor="struk-upload"
@@ -231,21 +356,23 @@ export default function DriverBensin() {
                     alignItems: 'center',
                     justifyContent: 'center',
                     p: 2,
-                    border: '2px dashed rgba(255,255,255,0.1)',
+                    border: formErrors.gambar ? '2px dashed #EF4444' : '2px dashed rgba(255,255,255,0.16)',
                     borderRadius: '10px',
                     cursor: 'pointer',
                     background: preview ? 'transparent' : 'rgba(255,255,255,0.02)',
                     transition: 'border-color 0.2s',
-                    '&:hover': { borderColor: 'rgba(245,158,11,0.4)' },
+                    '&:hover': { borderColor: formErrors.gambar ? '#EF4444' : 'rgba(245,158,11,0.5)' },
                   }}
-                  aria-label="Upload foto struk bensin"
+                  aria-label="Upload foto struk bensin (wajib)"
                 >
                   {preview ? (
                     <img src={preview} alt="Preview struk bensin" style={{ maxHeight: 160, borderRadius: 8, objectFit: 'contain' }} />
                   ) : (
                     <>
-                      <Box sx={{ fontSize: '2rem', mb: 1 }} aria-hidden="true">📷</Box>
-                      <Typography variant="caption" sx={{ color: '#64748B' }}>Klik untuk pilih gambar</Typography>
+                      <PhotoCameraIcon sx={{ color: formErrors.gambar ? '#F87171' : '#94A3B8', fontSize: 28, mb: 1 }} aria-hidden="true" />
+                      <Typography variant="caption" sx={{ color: '#94A3B8', textAlign: 'center' }}>
+                        Wajib upload foto resi (JPEG, PNG, atau WebP, maks. 1 MB)
+                      </Typography>
                     </>
                   )}
                   <input id="struk-upload" type="file" accept=".jpg,.jpeg,.png,.webp" hidden onChange={handleImageChange} aria-label="Pilih foto struk JPEG, PNG, atau WebP" />
@@ -265,7 +392,23 @@ export default function DriverBensin() {
             </DialogActions>
           </Box>
         </Dialog>
+
+        {/* Image preview modal */}
+        <Dialog open={Boolean(viewImage)} onClose={() => setViewImage(null)} maxWidth="md" fullWidth PaperProps={{ sx: { background: '#111827', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 'var(--radius-xl)' } }}>
+          <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#F1F5F9', fontWeight: 700 }}>
+            {viewImage?.title}
+            <IconButton onClick={() => setViewImage(null)} aria-label="Tutup pratinjau" size="small" sx={{ color: '#94A3B8' }}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </DialogTitle>
+          <DialogContent>
+            {viewImage && (
+              <Box component="img" src={viewImage.src} alt={viewImage.title} sx={{ width: '100%', maxHeight: '72vh', objectFit: 'contain', borderRadius: '8px' }} />
+            )}
+          </DialogContent>
+        </Dialog>
       </Box>
+      </DriverShell>
     </AppLayout>
   );
 }

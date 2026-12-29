@@ -11,6 +11,12 @@ export const towingCreateDto = z.object({
   kendaraan_id: z.coerce.number().int().positive(),
   lokasi: z.string().trim().min(10).max(300),
   catatan: z.string().trim().max(250).optional().default(''),
+  latitude: z.coerce.number().finite().min(-90).max(90).optional().nullable(),
+  longitude: z.coerce.number().finite().min(-180).max(180).optional().nullable(),
+}).strict();
+
+export const towingStatusDto = z.object({
+  status: z.enum(['Pending', 'Diproses', 'Selesai']),
 }).strict();
 
 export function parseDto(schema, payload) {
