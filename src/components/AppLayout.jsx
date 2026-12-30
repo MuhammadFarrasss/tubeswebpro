@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuthContext';
 import {
   AppBar, Toolbar, Box, Drawer, IconButton, Typography, Tooltip, useMediaQuery, useTheme,
 } from '@mui/material';
@@ -177,12 +177,3 @@ export default function AppLayout({ children, hideNavigation = false }) {
     </Box>
   );
 }
-
-// [Commit 8/15] Konstanta lebar sidebar navigasi desktop (pixel)
-export const SIDEBAR_WIDTH_DESKTOP = 256;
-
-// [Commit 9/15] Helper pengecekan rute aktif untuk styling highlight menu navigasi
-export const isRouteActive = (currentPath, targetPath) => currentPath === targetPath;
-
-// [Commit 10/15] Pesan toast konfirmasi saat pengguna berhasil logout dari aplikasi
-export const LOGOUT_TOAST_MESSAGE = 'Anda telah berhasil logout';

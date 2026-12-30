@@ -1,53 +1,35 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import AppLayout from '../../components/AppLayout';
 import AdminTopBar from '../../components/AdminTopBar';
 import { kendaraanService, userService } from '../../services/api';
-import { LoadingSkeleton, ErrorState, EmptyState } from '../../components/StateComponents';
-import KendaraanDialogs from './KendaraanDialogs';
-import {
-  Box, Typography, Button, TextField,
-  InputAdornment, Chip, IconButton, Tooltip, Card,
-} from '@mui/material';
+import { Box, Typography, Button } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import SearchIcon from '@mui/icons-material/Search';
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteIcon from '@mui/icons-material/Delete';
-import DirectionsCarIcon from '@mui/icons-material/DirectionsCar';
 import { toast } from 'react-toastify';
-
-function validateForm(form) {
-  const errors = {};
-  if (!form.merek.trim()) errors.merek = 'Merek wajib diisi';
-  if (!form.plat_nomor.trim()) errors.plat_nomor = 'Plat nomor wajib diisi';
-  else if (!/^[A-Z]{1,2}\s?\d{1,4}\s?[A-Z]{1,3}$/i.test(form.plat_nomor.replace(/\s/g, ''))) {
-    errors.plat_nomor = 'Format plat nomor tidak valid (contoh: B 1234 XYZ)';
-  }
-  return errors;
-}
-
-const STATUS_CHIP = {
-  Normal:    { label: 'Normal',    color: 'success' },
-  Perbaikan: { label: 'Perbaikan', color: 'error'   },
-};
+import KendaraanDialogs from './kendaraan/KendaraanDialogs';
+import KendaraanTable from './kendaraan/KendaraanTable';
+import KendaraanSearch from './kendaraan/KendaraanSearch';
+import {
+  SEARCH_DEBOUNCE_MS,
+  getInitialVehicleForm,
+  validateForm,
+} from './kendaraan/kendaraanHelpers';
 
 export default function AdminKendaraan() {
   const [kendaraans, setKendaraans] = useState([]);
-  const [drivers, setDrivers]       = useState([]);
-  const [loading, setLoading]       = useState(true);
-  const [error, setError]           = useState('');
-  const [search, setSearch]         = useState('');
-  const searchTimer                 = useRef(null);
+  const [drivers, setDrivers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const searchTimer = useRef(null);
 
-  // Modal state
-  const [modalOpen, setModalOpen]   = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
-  const [deleteId, setDeleteId]     = useState(null);
+  const [deleteId, setDeleteId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState({});
-  const emptyForm = { merek: '', plat_nomor: '', driver_id: '' };
-  const [form, setForm]             = useState(emptyForm);
+  const [form, setForm] = useState(getInitialVehicleForm());
 
-  const fetchData = async (q = '') => {
+  const fetchData = useCallback(async (q = '') => {
     setLoading(true);
     setError('');
     try {
@@ -62,25 +44,73 @@ export default function AdminKendaraan() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => {
+    let active = true;
 
-  const handleSearchChange = (e) => {
-    const val = e.target.value;
-    setSearch(val);
+    Promise.all([
+      kendaraanService.getAll({ search: '' }),
+      userService.getAll({ role: 'Driver' }),
+    ])
+      .then(([kendaraanResponse, driverResponse]) => {
+        if (active) {
+          setKendaraans(kendaraanResponse.data);
+          setDrivers(driverResponse.data);
+        }
+      })
+      .catch(() => {
+        if (active) setError('Gagal memuat data kendaraan');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => () => clearTimeout(searchTimer.current), []);
+
+  const handleSearchChange = (event) => {
+    const value = event.target.value;
+    setSearch(value);
     clearTimeout(searchTimer.current);
-    searchTimer.current = setTimeout(() => fetchData(val), 400);
+    searchTimer.current = setTimeout(() => fetchData(value), SEARCH_DEBOUNCE_MS);
   };
 
-  const openCreate = () => { setForm(emptyForm); setEditTarget(null); setFormErrors({}); setModalOpen(true); };
-  const openEdit   = (item) => { setForm({ merek: item.merek, plat_nomor: item.plat_nomor, driver_id: item.driver_id || '' }); setEditTarget(item); setFormErrors({}); setModalOpen(true); };
-  const closeModal = () => { setModalOpen(false); setEditTarget(null); setFormErrors({}); };
+  const openCreate = () => {
+    setForm(getInitialVehicleForm());
+    setEditTarget(null);
+    setFormErrors({});
+    setModalOpen(true);
+  };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const errs = validateForm(form);
-    if (Object.keys(errs).length) { setFormErrors(errs); return; }
+  const openEdit = (item) => {
+    setForm({
+      merek: item.merek,
+      plat_nomor: item.plat_nomor,
+      driver_id: item.driver_id || '',
+    });
+    setEditTarget(item);
+    setFormErrors({});
+    setModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setModalOpen(false);
+    setEditTarget(null);
+    setFormErrors({});
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    const errors = validateForm(form);
+    if (Object.keys(errors).length) {
+      setFormErrors(errors);
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -93,8 +123,8 @@ export default function AdminKendaraan() {
       }
       closeModal();
       fetchData(search);
-    } catch (err) {
-      toast.error(err.message || 'Terjadi kesalahan');
+    } catch (submitError) {
+      toast.error(submitError.message || 'Terjadi kesalahan');
     } finally {
       setSubmitting(false);
     }
@@ -183,243 +213,33 @@ export default function AdminKendaraan() {
             </Button>
           </Box>
 
-          {/* Search */}
-          <Box mb={3}>
-          <TextField
-            fullWidth
-            placeholder="Cari merek atau plat nomor..."
-            value={search}
-            onChange={handleSearchChange}
-            aria-label="Cari kendaraan"
-            InputProps={{
-              startAdornment: <InputAdornment position="start"><SearchIcon sx={{ color: '#475569' }} /></InputAdornment>,
-            }}
-            sx={{
-              maxWidth: '100%',
-              '& .MuiOutlinedInput-root': {
-                height: 54,
-                borderRadius: '10px',
-                backgroundColor: 'rgba(12,15,32,0.72)',
-                '& fieldset': { borderColor: 'rgba(255,255,255,0.055)' },
-                '&:hover fieldset': { borderColor: 'rgba(255,255,255,0.12)' },
-              },
-              '& input': { color: '#E5E7EB', fontSize: '0.88rem' },
-            }}
+          <KendaraanSearch search={search} onSearchChange={handleSearchChange} />
+
+          <KendaraanTable
+            kendaraan={kendaraans}
+            loading={loading}
+            error={error}
+            onRetry={() => fetchData(search)}
+            onEdit={openEdit}
+            onDelete={setDeleteId}
           />
-          </Box>
 
-        {loading && <LoadingSkeleton rows={5} height={56} />}
-        {error   && <ErrorState message={error} onRetry={() => fetchData(search)} />}
-
-        {!loading && !error && (
-          kendaraans.length === 0 ? (
-            <EmptyState message="Tidak ada kendaraan ditemukan" />
-          ) : (
-            <Box
-              aria-label="Daftar kendaraan"
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: {
-                  xs: '1fr',
-                  sm: 'repeat(2, minmax(0, 1fr))',
-                  lg: 'repeat(3, minmax(0, 1fr))',
-                },
-                gap: 2,
-              }}
-            >
-              {kendaraans.map((k) => {
-                const isRepair = k.status === 'Perbaikan';
-                const driverName = k.driver?.username;
-                const driverInitial = driverName ? driverName.slice(0, 1).toUpperCase() : '?';
-
-                return (
-                  <Card
-                    key={k.id}
-                    sx={{
-                      overflow: 'hidden',
-                      minWidth: 0,
-                      background: '#111827',
-                      border: '1px solid rgba(255,255,255,0.055)',
-                      borderRadius: '10px',
-                      boxShadow: '0 14px 34px rgba(0,0,0,0.16)',
-                      transition: 'transform 180ms ease, border-color 180ms ease',
-                      '&:hover': {
-                        transform: 'translateY(-3px)',
-                        borderColor: 'rgba(232,69,69,0.28)',
-                      },
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        height: { xs: 150, sm: 168 },
-                        position: 'relative',
-                        display: 'grid',
-                        placeItems: 'center',
-                        overflow: 'hidden',
-                        background: k.gambar
-                          ? '#0A0F1A'
-                          : 'linear-gradient(135deg, rgba(20,29,47,0.96), rgba(12,18,31,0.98))',
-                      }}
-                    >
-                      {k.gambar ? (
-                        <Box
-                          component="img"
-                          src={k.gambar}
-                          alt={`Kendaraan ${k.merek}`}
-                          sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                        />
-                      ) : (
-                        <>
-                          <Box sx={{
-                            position: 'absolute',
-                            width: 210,
-                            height: 210,
-                            borderRadius: '50%',
-                            background: isRepair ? 'rgba(232,69,69,0.09)' : 'rgba(59,130,246,0.08)',
-                            filter: 'blur(18px)',
-                          }} />
-                          <DirectionsCarIcon sx={{
-                            position: 'relative',
-                            fontSize: 82,
-                            color: 'rgba(148,163,184,0.32)',
-                          }} aria-hidden="true" />
-                        </>
-                      )}
-                    </Box>
-
-                    <Box sx={{ p: '16px 16px 14px' }}>
-                      <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.25, minWidth: 0 }}>
-                            <Typography noWrap sx={{ color: '#F8FAFC', fontWeight: 850, fontSize: '0.96rem' }}>
-                              {k.merek}
-                            </Typography>
-                            <Chip
-                              label={STATUS_CHIP[k.status]?.label || k.status}
-                              size="small"
-                              sx={{
-                                height: 18,
-                                background: isRepair ? 'rgba(239,68,68,0.14)' : 'rgba(239,68,68,0.10)',
-                                color: isRepair ? '#F87171' : '#F87171',
-                                border: '1px solid rgba(239,68,68,0.20)',
-                                fontWeight: 800,
-                                fontSize: '0.58rem',
-                                '& .MuiChip-label': { px: 0.75 },
-                              }}
-                            />
-                          </Box>
-                          <Typography sx={{
-                            color: '#94A3B8',
-                            fontFamily: 'monospace',
-                            fontWeight: 700,
-                            fontSize: '0.76rem',
-                          }}>
-                            {k.plat_nomor}
-                          </Typography>
-                        </Box>
-                        <Box sx={{ display: 'flex', gap: 0.25, flexShrink: 0 }}>
-                          <Tooltip title="Edit kendaraan">
-                            <IconButton
-                              size="small"
-                              onClick={() => openEdit(k)}
-                              aria-label={`Edit kendaraan ${k.merek}`}
-                              sx={{ color: '#60A5FA', '&:hover': { background: 'rgba(59,130,246,0.12)' } }}
-                            >
-                              <EditIcon sx={{ fontSize: 18 }} />
-                            </IconButton>
-                          </Tooltip>
-                          <Tooltip title="Hapus kendaraan">
-                            <IconButton
-                              size="small"
-                              onClick={() => setDeleteId(k.id)}
-                              aria-label={`Hapus kendaraan ${k.merek}`}
-                              sx={{ color: '#F87171', '&:hover': { background: 'rgba(239,68,68,0.12)' } }}
-                            >
-                              <DeleteIcon sx={{ fontSize: 18 }} />
-                            </IconButton>
-                          </Tooltip>
-                        </Box>
-                      </Box>
-
-                      <Box sx={{
-                        mt: 1.25,
-                        pt: 1.25,
-                        borderTop: '1px solid rgba(255,255,255,0.055)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1,
-                      }}>
-                        <Box sx={{
-                          width: 34,
-                          height: 34,
-                          flexShrink: 0,
-                          borderRadius: '50%',
-                          display: 'grid',
-                          placeItems: 'center',
-                          background: 'linear-gradient(135deg,#C62E22,#F16A5D)',
-                          color: '#FFFFFF',
-                          fontSize: '0.78rem',
-                          fontWeight: 900,
-                        }}>
-                          {driverInitial}
-                        </Box>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography noWrap sx={{ color: '#E5E7EB', fontSize: '0.78rem', fontWeight: 750 }}>
-                            {driverName || 'Belum ditugaskan'}
-                          </Typography>
-                          <Typography sx={{ color: '#64748B', fontSize: '0.68rem', lineHeight: 1.2 }}>
-                            {driverName ? 'Driver' : 'Tanpa driver'}
-                          </Typography>
-                        </Box>
-                      </Box>
-                    </Box>
-                  </Card>
-                );
-              })}
-            </Box>
-          )
-        )}
-
-        <KendaraanDialogs
-          modalOpen={modalOpen}
-          editTarget={editTarget}
-          form={form}
-          setForm={setForm}
-          formErrors={formErrors}
-          submitting={submitting}
-          drivers={drivers}
-          onCloseModal={closeModal}
-          onSubmit={handleSubmit}
-          deleteId={deleteId}
-          onCloseDelete={() => setDeleteId(null)}
-          onDelete={handleDelete}
-        />
-      </Box>
+          <KendaraanDialogs
+            modalOpen={modalOpen}
+            editTarget={editTarget}
+            form={form}
+            setForm={setForm}
+            formErrors={formErrors}
+            submitting={submitting}
+            drivers={drivers}
+            onCloseModal={closeModal}
+            onSubmit={handleSubmit}
+            deleteId={deleteId}
+            onCloseDelete={() => setDeleteId(null)}
+            onDelete={handleDelete}
+          />
+        </Box>
       </Box>
     </AppLayout>
   );
 }
-
-// [Commit 1/15] Konstanta status kendaraan: Normal (tersedia) dan Perbaikan (dalam bengkel)
-export const VEHICLE_STATUSES = { NORMAL: 'Normal', REPAIR: 'Perbaikan' };
-
-// [Commit 2/15] Helper standarisasi penulisan plat nomor huruf kapital tanpa spasi berlebih
-export const sanitizePlatNomor = (plat) => (plat || '').toUpperCase().trim();
-
-// [Commit 3/15] Regex pattern validasi plat nomor polisi Indonesia (contoh: B 1234 XYZ)
-export const PLAT_REGEX = /^[A-Z]{1,2}\s?\d{1,4}\s?[A-Z]{1,3}$/i;
-
-// [Commit 4/15] Konstanta waktu delay debounce pencarian kendaraan (dalam milidetik)
-export const SEARCH_DEBOUNCE_MS = 400;
-
-// [Commit 5/15] Skema palet warna status kendaraan untuk komponen MUI Chip
-export const VEHICLE_CHIP_COLORS = { Normal: 'success', Perbaikan: 'error' };
-
-// [Commit 6/15] Helper inisialisasi form default untuk modal create kendaraan baru
-export const getInitialVehicleForm = () => ({ merek: '', plat_nomor: '', driver_id: '' });
-
-// [Commit 7/15] Helper mapping list opsi driver untuk dropdown assignment kendaraan
-export const mapDriverOptions = (drivers) => (drivers || []).map((d) => ({ value: d.id, label: d.username }));
-
-// [Commit 8/15] Handler pesan konfirmasi sebelum menghapus unit armada dari sistem
-export const DELETE_CONFIRM_MSG = 'Apakah Anda yakin ingin menghapus data kendaraan ini?';

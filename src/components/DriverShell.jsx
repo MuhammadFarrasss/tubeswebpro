@@ -16,7 +16,7 @@ import LocalGasStationOutlinedIcon from '@mui/icons-material/LocalGasStationOutl
 import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import LogoutIcon from '@mui/icons-material/Logout';
 import { toast } from 'react-toastify';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuthContext';
 
 const DRIVER_NAV = [
   { label: 'Beranda', shortLabel: 'Beranda', path: '/driver/dashboard', icon: DashboardOutlinedIcon },

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppLayout from '../../components/AppLayout';
 import DriverShell from '../../components/DriverShell';
@@ -8,8 +8,9 @@ import {
   kerusakanService,
   towingService,
 } from '../../services/api';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/useAuthContext';
 import { ErrorState, LoadingSkeleton } from '../../components/StateComponents';
+import { sortActivitiesByDate, DASHBOARD_SKELETON_ROWS } from './driverDashboardHelpers';
 import {
   Box,
   Button,
@@ -124,9 +125,11 @@ export default function DriverDashboard() {
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('all');
 
-  const fetchData = async () => {
-    setLoading(true);
-    setError('');
+  const fetchData = useCallback(async (showLoading = true) => {
+    if (showLoading) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const [kRes, krRes, bRes, tRes] = await Promise.allSettled([
         kendaraanService.getAll(),
@@ -158,11 +161,12 @@ export default function DriverDashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user.id]);
 
   useEffect(() => {
-    void fetchData();
-  }, [user.id]);
+    const timer = setTimeout(() => { void fetchData(); }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchData]);
 
   const counts = useMemo(() => ({
     kerusakanActive: kerusakans.filter((item) => item.status === 'Pending' || item.status === 'Perbaikan').length,
@@ -703,28 +707,3 @@ export default function DriverDashboard() {
     </AppLayout>
   );
 }
-
-// [Commit 1/15] Format sapaan dinamis berdasarkan waktu lokal (pagi/siang/sore/malam)
-export const getGreetingText = (name) => `${getTimeSalutation()}, ${name || 'Driver'}! Semangat bertugas hari ini.`;
-
-// [Commit 2/15] Helper ekstraksi detail armada kendaraan yang terhubung ke sesi driver
-export const getAssignedVehicleSummary = (veh) => (veh ? `${veh.merek} - ${veh.plat_nomor}` : 'Belum ada kendaraan yang ditugaskan');
-
-// [Commit 3/15] Konfigurasi daftar aksi cepat menu driver (kerusakan, bensin, towing)
-export const QUICK_ACTIONS = [
-  { label: 'Lapor Kerusakan', path: '/driver/report', color: '#E8555A' },
-  { label: 'Struk Bensin', path: '/driver/struk-bensin', color: '#FBBF24' },
-  { label: 'Request Towing', path: '/driver/towing', color: '#38BDF8' },
-];
-
-// [Commit 4/15] Parameter konfigurasi concurrent fetching dashboard via Promise.all
-export const DASHBOARD_FETCH_TIMEOUT = 10000;
-
-// [Commit 5/15] Helper sortir riwayat aktivitas pengajuan driver berdasarkan tanggal terbaru
-export const sortActivitiesByDate = (list) => [...(list || [])].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-
-// [Commit 6/15] Mapping status kesiapan kendaraan driver untuk operasional harian
-export const VEHICLE_READINESS = { Normal: 'Siap Beroperasi', Perbaikan: 'Sedang Masuk Bengkel' };
-
-// [Commit 7/15] Konstanta jumlah baris skeleton saat proses pemuatan data dashboard driver
-export const DASHBOARD_SKELETON_ROWS = 3;
