@@ -1,6 +1,8 @@
 import { readObjectBody, respond } from './http.js';
 import { prisma } from './prisma.js';
 import { parseDto, towingCreateDto, towingStatusDto } from './dto.js';
+import { positiveInteger } from './request-helpers.js';
+import { serializeUser, serializeVehicle } from './serializers.js';
 
 export const towingRoute = /^\/api\/towing(?:\/(\d+))?(?:\/(cancel|status))?$/;
 
@@ -22,11 +24,6 @@ const towingRelations = {
     },
   },
 };
-
-function positiveInteger(value) {
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-}
 
 function isValidCoordinatePair(latitude, longitude) {
   return (
@@ -70,30 +67,6 @@ function extractLocationParts(rawLokasi) {
     lokasi: cleaned || `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`,
     latitude,
     longitude,
-  };
-}
-
-function serializeUser(user) {
-  if (!user) return null;
-  return {
-    id: user.id,
-    username: user.username,
-    role: user.role,
-    gambar: user.gambar,
-    created_at: user.createdAt.toISOString(),
-  };
-}
-
-function serializeVehicle(vehicle) {
-  if (!vehicle) return null;
-  return {
-    id: vehicle.id,
-    merek: vehicle.merek,
-    plat_nomor: vehicle.platNomor,
-    status: vehicle.status,
-    driver_id: vehicle.driverId,
-    gambar: vehicle.gambar,
-    created_at: vehicle.createdAt.toISOString(),
   };
 }
 

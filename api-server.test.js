@@ -423,7 +423,11 @@ describe('API foundation', () => {
     const response = await request(app)
       .post('/api/bensin')
       .set('Authorization', bearerToken('Driver'))
-      .send({ kendaraan_id: 2, nominal: 25000 });
+      .send({
+        kendaraan_id: 2,
+        nominal: 25000,
+        gambar: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=',
+      });
 
     expect(response.status).toBe(201);
     expect(response.body.driver_id).toBe(1);

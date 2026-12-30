@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import AppLayout from '../../components/AppLayout';
 import DriverShell from '../../components/DriverShell';
 import { bensinService, kendaraanService } from '../../services/api';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/useAuthContext';
 import { LoadingSkeleton, ErrorState, EmptyState } from '../../components/StateComponents';
 import {
   Box, Typography, Button, TextField, Card, CardContent, Chip,
@@ -19,12 +19,12 @@ import LocalGasStationIcon from '@mui/icons-material/LocalGasStation';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import { toast } from 'react-toastify';
+import { formatCurrencyIDR } from '../../utils/format';
 
 const STATUS_COLORS = { Pending: 'warning', Diterima: 'success', Selesai: 'success', Cancelled: 'default' };
 const STATUS_LABELS = { Pending: 'Menunggu', Diterima: 'Selesai', Selesai: 'Selesai', Cancelled: 'Dibatalkan' };
 const BANK_OPTIONS = ['BCA', 'BRI', 'BNI', 'Mandiri', 'BSI', 'CIMB Niaga', 'GOPAY', 'OVO', 'DANA', 'ShopeePay', 'Lainnya'];
 
-const fmt = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
 const MAX_IMAGE_SIZE = 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -258,7 +258,7 @@ export default function DriverBensin() {
                       )}
                     </Box>
                     <Box>
-                      <Typography variant="subtitle1" fontWeight={700} sx={{ color: '#22C55E', mb: 0.25 }}>{fmt(s.nominal)}</Typography>
+                      <Typography variant="subtitle1" fontWeight={700} sx={{ color: '#22C55E', mb: 0.25 }}>{formatCurrencyIDR(s.nominal)}</Typography>
                       <Typography variant="caption" sx={{ color: '#94A3B8', display: 'block' }}>
                         {s.kendaraan?.merek} · {s.kendaraan?.plat_nomor} · {new Date(s.created_at).toLocaleDateString('id-ID')}
                       </Typography>
@@ -287,7 +287,7 @@ export default function DriverBensin() {
                       sx={{ fontWeight: 700 }}
                     />
                     {s.status === 'Pending' && (
-                      <IconButton size="small" onClick={() => handleCancel(s.id)} disabled={cancelingId !== null} aria-label={`Batalkan struk bensin ${fmt(s.nominal)}`} sx={{ color: '#EF4444', '&:hover': { background: 'rgba(239,68,68,0.1)' } }}>
+                      <IconButton size="small" onClick={() => handleCancel(s.id)} disabled={cancelingId !== null} aria-label={`Batalkan struk bensin ${formatCurrencyIDR(s.nominal)}`} sx={{ color: '#EF4444', '&:hover': { background: 'rgba(239,68,68,0.1)' } }}>
                         {cancelingId === s.id ? '…' : <CancelIcon fontSize="small" />}
                       </IconButton>
                     )}

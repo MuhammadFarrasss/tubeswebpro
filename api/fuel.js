@@ -1,5 +1,7 @@
 import { prisma } from './prisma.js';
 import { readObjectBody, respond } from './http.js';
+import { positiveInteger } from './request-helpers.js';
+import { serializeUser, serializeVehicle } from './serializers.js';
 
 export const fuelRoute = /^\/api\/bensin(?:\/(\d+))?(?:\/(cancel|reimburse))?$/;
 
@@ -22,11 +24,6 @@ const fuelRelations = {
     },
   },
 };
-
-function positiveInteger(value) {
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-}
 
 function isValidReceiptImage(image) {
   return (
@@ -93,30 +90,6 @@ function serializeStoredFuelMedia({ gambar, bukti_reimburse, bank, no_rekening }
     bank: cleanBank,
     no_rekening: cleanRek,
   });
-}
-
-function serializeUser(user) {
-  if (!user) return null;
-  return {
-    id: user.id,
-    username: user.username,
-    role: user.role,
-    gambar: user.gambar,
-    created_at: user.createdAt.toISOString(),
-  };
-}
-
-function serializeVehicle(vehicle) {
-  if (!vehicle) return null;
-  return {
-    id: vehicle.id,
-    merek: vehicle.merek,
-    plat_nomor: vehicle.platNomor,
-    status: vehicle.status,
-    driver_id: vehicle.driverId,
-    gambar: vehicle.gambar,
-    created_at: vehicle.createdAt.toISOString(),
-  };
 }
 
 function serializeFuelReceipt(receipt) {

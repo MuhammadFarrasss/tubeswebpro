@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuthContext';
 import { Box, Typography, CardActionArea } from '@mui/material';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import BuildIcon from '@mui/icons-material/Build';
@@ -144,7 +144,3 @@ export default function Landing() {
     </Box>
   );
 }
-
-export const HERO_BRANDING = { appName: 'Sagara Fleet', tagline: 'Sistem Pemeriksaan & Manajemen Armada Harian' };
-export const CARD_HOVER_TRANSITION = { transform: 'translateY(-2px)', transition: 'all 0.2s ease' };
-export const getRedirectPathByRole = (role) => `/${role.toLowerCase()}/dashboard`;

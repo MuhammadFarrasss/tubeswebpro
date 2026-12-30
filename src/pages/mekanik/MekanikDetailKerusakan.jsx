@@ -5,7 +5,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import AppLayout from '../../components/AppLayout';
 import MekanikShell from '../../components/MekanikShell';
 import { aiService, kerusakanService, billService } from '../../services/api';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/useAuthContext';
 import { LoadingSkeleton, ErrorState } from '../../components/StateComponents';
 import {
   Box, Typography, Button, Card, CardContent, Chip, TextField,
@@ -18,9 +18,9 @@ import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
 import BuildIcon from '@mui/icons-material/Build';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { toast } from 'react-toastify';
+import { formatCurrencyIDR } from '../../utils/format';
 
 const STATUS_COLORS = { Pending: 'warning', Perbaikan: 'error', Normal: 'success' };
-const fmt = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
 
 function validateBill(form) {
   const errors = {};
@@ -293,7 +293,7 @@ export default function MekanikDetailKerusakan() {
                 value={billForm.nominal}
                 onChange={(e) => { setBillForm((p) => ({ ...p, nominal: e.target.value })); setFormErrors((p) => ({ ...p, nominal: '' })); }}
                 error={!!formErrors.nominal}
-                helperText={formErrors.nominal || `Preview: ${billForm.nominal ? fmt(Number(billForm.nominal)) : 'Rp 0'}`}
+                helperText={formErrors.nominal || `Preview: ${billForm.nominal ? formatCurrencyIDR(billForm.nominal) : 'Rp 0'}`}
                 fullWidth
                 required
                 inputProps={{ min: 1000, max: 50000000, 'aria-required': true }}
@@ -313,12 +313,3 @@ export default function MekanikDetailKerusakan() {
     </AppLayout>
   );
 }
-
-// [Commit 13/15] Helper query pencarian item kerusakan berdasarkan parameter ID URL
-export const findKerusakanById = (list, targetId) => list.find((item) => String(item.id) === String(targetId));
-
-// [Commit 14/15] Formatting tampilan kendala kerusakan kendaraan dalam bentuk chip list
-export const formatKendalaCount = (count) => `Daftar Kendala (${count || 0})`;
-
-// [Commit 15/15] Batasan limit biaya perbaikan bengkel dan sanitasi deskripsi pekerjaan
-export const BILL_LIMITS = { MAX_COST: 50000000, MIN_COST: 1000 };

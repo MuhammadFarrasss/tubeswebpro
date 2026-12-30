@@ -1,5 +1,7 @@
 import { readObjectBody, respond } from './http.js';
 import { prisma } from './prisma.js';
+import { positiveInteger } from './request-helpers.js';
+import { serializeDate, serializeUser, serializeVehicle } from './serializers.js';
 
 export const repairRoute = /^\/api\/kerusakan(?:\/(\d+)(?:\/(approve|complete|cancel))?)?$/;
 
@@ -26,33 +28,7 @@ export const repairRelations = {
   vehicle: { select: vehicleSelect },
 };
 
-function serializeDate(value) {
-  return value instanceof Date ? value.toISOString() : value;
-}
-
-export function serializeUser(user) {
-  if (!user) return null;
-  return {
-    id: user.id,
-    username: user.username,
-    role: user.role,
-    gambar: user.gambar,
-    created_at: serializeDate(user.createdAt),
-  };
-}
-
-export function serializeVehicle(vehicle) {
-  if (!vehicle) return null;
-  return {
-    id: vehicle.id,
-    merek: vehicle.merek,
-    plat_nomor: vehicle.platNomor,
-    status: vehicle.status,
-    driver_id: vehicle.driverId,
-    gambar: vehicle.gambar,
-    created_at: serializeDate(vehicle.createdAt),
-  };
-}
+export { serializeUser, serializeVehicle };
 
 export function serializeRepair(report) {
   if (!report) return null;
@@ -73,10 +49,6 @@ export function serializeRepair(report) {
   };
 }
 
-function positiveInteger(value) {
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-}
 
 export async function handleRepairRequest(request, response, url, _database, match) {
   const [, id, action] = match;

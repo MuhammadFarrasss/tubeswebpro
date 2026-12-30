@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppLayout from '../../components/AppLayout';
 import MekanikShell from '../../components/MekanikShell';
 import { billService } from '../../services/api';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/useAuthContext';
 import { ErrorState, LoadingSkeleton } from '../../components/StateComponents';
 import {
   Box,
@@ -15,12 +15,7 @@ import {
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import SearchIcon from '@mui/icons-material/Search';
-
-const fmt = (n) => new Intl.NumberFormat('id-ID', {
-  style: 'currency',
-  currency: 'IDR',
-  maximumFractionDigits: 0,
-}).format(Number(n) || 0);
+import { formatCurrencyIDR } from '../../utils/format';
 
 export default function MekanikBill() {
   const { user } = useAuth();
@@ -31,9 +26,11 @@ export default function MekanikBill() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
 
-  const fetchData = async () => {
-    setLoading(true);
-    setError('');
+  const fetchData = useCallback(async (showLoading = true) => {
+    if (showLoading) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const res = await billService.getAll({ mekanik_id: user.id });
       setBills(Array.isArray(res.data) ? res.data : []);
@@ -42,11 +39,12 @@ export default function MekanikBill() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user.id]);
 
   useEffect(() => {
-    void fetchData();
-  }, [user.id]);
+    const timer = setTimeout(() => { void fetchData(); }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchData]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -125,7 +123,7 @@ export default function MekanikBill() {
                 Total Bill ({bills.length})
               </Typography>
               <Typography sx={{ color: '#34D399', fontSize: '1.35rem', fontWeight: 900, lineHeight: 1.2 }}>
-                {fmt(totalNominal)}
+                {formatCurrencyIDR(totalNominal)}
               </Typography>
             </Box>
           </Box>
@@ -255,7 +253,7 @@ export default function MekanikBill() {
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      {fmt(bill.nominal)}
+                      {formatCurrencyIDR(bill.nominal)}
                     </Box>
 
                     {bill.kerusakan_id && (

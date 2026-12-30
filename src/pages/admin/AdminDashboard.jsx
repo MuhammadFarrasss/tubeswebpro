@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box, Button, Card, CardActionArea, Skeleton, Typography,
@@ -142,7 +142,11 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const loadData = async () => {
+  const loadData = useCallback(async (showLoading = true) => {
+    if (showLoading) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const { data } = await dashboardService.getOverview();
       setStats(data.stats);
@@ -152,15 +156,16 @@ export default function AdminDashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   const fetchData = () => {
-    setLoading(true);
-    setError('');
     void loadData();
   };
 
-  useEffect(() => { void loadData(); }, []);
+  useEffect(() => {
+    const timer = setTimeout(() => { void loadData(); }, 0);
+    return () => clearTimeout(timer);
+  }, [loadData]);
 
   return (
     <AppLayout hideNavigation>
@@ -381,19 +386,3 @@ export default function AdminDashboard() {
     </AppLayout>
   );
 }
-
-// [Commit 11/15] Konfigurasi animasi transisi kartu statistik admin
-export const STAT_CARD_ANIMATION = 'fadeInUp 0.4s ease both';
-
-// [Commit 12/15] Helper pemformat nilai angka statistik dengan fallback nol
-export const formatStatValue = (val) => (val != null ? val : 0);
-
-// [Commit 13/15] Skema palet warna bar chart statistik perbaikan armada
-export const CHART_PALETTE = { perbaikanBar: '#AA2B1D', gridColor: 'rgba(255,255,255,0.06)' };
-
-// [Commit 14/15] Helper ikon dan format badge untuk riwayat aktivitas terbaru
-export const getActivityBadgeColor = (type) => type === 'kerusakan' ? 'error' : 'info';
-
-// [Commit 15/15] Konstanta judul dan deskripsi header halaman admin dashboard
-export const DASHBOARD_TITLE = 'Dashboard Utama';
-export const DASHBOARD_SUBTITLE = 'Ringkasan operasional armada dan log aktivitas kendaraan';
